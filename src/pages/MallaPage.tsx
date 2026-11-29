@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import SiteHeader from "@/components/SiteHeader";
+import SemesterList from "@/components/SemesterList";
 import PlanNotice from "@/components/PlanNotice";
 import ProgressReset from "@/components/ProgressReset";
 import {
@@ -123,7 +124,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
   const [svgW, setSvgW] = useState(0);
   const [svgH, setSvgH] = useState(0);
   const [hovered, setHovered] = useState<string | null>(null);
-  const { approved, grades, saveError, toggle, setMany, reset } = useProgress(careerId);
+  const { approved, grades, legacyGrades, saveError, toggle, setMany, reset } = useProgress(careerId);
 
   const approvedCredits = creditsOf(approved);
   const percent = totalCredits ? Math.round((approvedCredits / totalCredits) * 100) : 0;
@@ -176,7 +177,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
   }));
 
   return (
-    <main className="flex h-dvh flex-col bg-white font-sans">
+    <main className="flex min-h-dvh flex-col bg-white font-sans lg:h-dvh">
       <SiteHeader
         careerId={careerId}
         view="malla"
@@ -204,19 +205,14 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
             {irregular.length} con requisitos pendientes
           </p>
         )}
-        {(approved.size > 0 || Object.keys(grades).length > 0) && (
+        {(approved.size > 0 || Object.keys(grades).length > 0 || Object.keys(legacyGrades).length > 0) && (
           <div className="sm:ml-auto"><ProgressReset reset={reset} career={plan.shortName} /></div>
         )}
-        <p className="w-full text-xs text-slate-500 lg:hidden">
-          Desliza en cualquier dirección para recorrer la malla. Toca una materia para marcarla y mantener visibles sus conexiones.
-        </p>
       </section>
 
-      <div
-        ref={containerRef}
-        className="relative min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain"
-        aria-label="Diagrama interactivo del plan de estudios"
-      >
+      <SemesterList plan={plan} approved={approved} toggle={toggle} setMany={setMany} />
+
+      <div ref={containerRef} className="relative hidden min-h-0 min-w-0 flex-1 overflow-auto lg:block">
         <div ref={contentRef} className="relative inline-block min-w-full align-top">
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0" width={svgW} height={svgH} style={{ overflow: "visible", zIndex: 0 }}>
             <defs>
@@ -339,9 +335,8 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
                         onMouseLeave={() => setHovered(null)}
                         onFocus={() => setHovered(course.id)}
                         onBlur={() => setHovered(null)}
-                        aria-disabled={isLocked}
-                        onClick={() => { if (!isLocked) toggle(course.id); }}
-                        className={`min-h-11 select-none text-center ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
+                        onClick={() => toggle(course.id)}
+                        className="min-h-11 cursor-pointer select-none text-center"
                         title={isLocked ? lockReasons : isDone ? "Haz clic para desmarcar" : "Haz clic para marcar como aprobada"}
                         style={{
                           width: CARD_W - 8,

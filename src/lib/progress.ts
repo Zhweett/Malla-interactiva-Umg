@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCareerPlan, type CareerId, type CareerPlan } from "@/data/curriculum";
 
-export const PASSING = 300;
-export const MAX_GRADE = 500;
+export const PASSING = 61;
+export const MAX_GRADE = 100;
+const LEGACY_MAX_GRADE = 500;
 export const MAX_ATTEMPTS = 4;
 
 interface ProgressData {
   approved: Set<string>;
   grades: Record<string, number[]>;
+  legacyGrades: Record<string, number[]>;
 }
 
 const storageKeys = (prefix: string) => ({
@@ -16,7 +18,7 @@ const storageKeys = (prefix: string) => ({
   grades: `${prefix}:notas:v2`,
 });
 
-const emptyProgress = (): ProgressData => ({ approved: new Set(), grades: {} });
+const emptyProgress = (): ProgressData => ({ approved: new Set(), grades: {}, legacyGrades: {} });
 
 function parse(raw: string | null): unknown {
   try { return raw === null ? null : JSON.parse(raw); }
@@ -36,18 +38,12 @@ function normalizeGrades(raw: unknown, plan: CareerPlan, max: number): Record<st
   }));
 }
 
-function normalize(approved: unknown, grades: unknown, plan: CareerPlan): ProgressData {
+function normalize(approved: unknown, grades: unknown, legacyGrades: unknown, plan: CareerPlan): ProgressData {
   return {
     approved: new Set(Array.isArray(approved) ? approved.filter((id) => typeof id === "string" && plan.courseById.has(id)) : []),
     grades: normalizeGrades(grades, plan, MAX_GRADE),
+    legacyGrades: normalizeGrades(legacyGrades, plan, LEGACY_MAX_GRADE),
   };
-}
-
-function restoreGrades(grades: unknown, legacyGrades: unknown, plan: CareerPlan): Record<string, number[]> {
-  const current = normalizeGrades(grades, plan, MAX_GRADE);
-  const legacy = normalizeGrades(legacyGrades, plan, MAX_GRADE);
-  const ids = new Set([...Object.keys(legacy), ...Object.keys(current)]);
-  return Object.fromEntries([...ids].map((id) => [id, [...(legacy[id] ?? []), ...(current[id] ?? [])].slice(0, MAX_ATTEMPTS)]));
 }
 
 function readProgress(plan: CareerPlan): ProgressData | null {
@@ -56,11 +52,9 @@ function readProgress(plan: CareerPlan): ProgressData | null {
     const raw = window.localStorage.getItem(keys.progress);
     if (raw !== null) {
       const value = parse(raw) as Partial<ProgressData> | null;
-      const legacyGrades = (value as (Partial<ProgressData> & { legacyGrades?: unknown }) | null)?.legacyGrades;
-      const data = normalize(value?.approved, value?.grades, plan);
-      return { ...data, grades: restoreGrades(value?.grades, legacyGrades, plan) };
+      return normalize(value?.approved, value?.grades, value?.legacyGrades, plan);
     }
-    return normalize(parse(window.localStorage.getItem(keys.approved)), parse(window.localStorage.getItem(keys.grades)), plan);
+    return normalize(parse(window.localStorage.getItem(keys.approved)), null, parse(window.localStorage.getItem(keys.grades)), plan);
   } catch {
     return null;
   }
@@ -116,12 +110,7 @@ export function useProgress(careerId: CareerId) {
     if (!plan.courseById.has(id)) return;
     update((previous) => {
       const approved = new Set(previous.approved);
-      if (approved.has(id)) {
-        approved.delete(id);
-      } else {
-        if (!plan.isCourseUnlocked(id, approved)) return previous;
-        approved.add(id);
-      }
+      if (approved.has(id)) approved.delete(id); else approved.add(id);
       return { ...previous, approved };
     });
   };
@@ -131,11 +120,7 @@ export function useProgress(careerId: CareerId) {
       const approved = new Set(previous.approved);
       for (const id of ids) {
         if (!plan.courseById.has(id)) continue;
-        if (!value) {
-          approved.delete(id);
-        } else if (plan.isCourseUnlocked(id, approved)) {
-          approved.add(id);
-        }
+        if (value) approved.add(id); else approved.delete(id);
       }
       return { ...previous, approved };
     });

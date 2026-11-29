@@ -1,5 +1,5 @@
 {
-  "description": "Explora los planes de estudio de la Universidad del Magdalena y registra tu avance académico.",
+  "description": "Explora los planes de estudio de la UMG y registra tu avance académico en este proyecto estudiantil.",
   "robots": {
     "index": false
   },
@@ -7,6 +7,6 @@
     "addBypassLinks": false,
     "ignoreReducedMotion": false
   },
-  "title": "Malla interactiva Unimagdalena",
+  "title": "Malla interactiva UMG",
   "language": "es"
 }

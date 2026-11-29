@@ -4,7 +4,7 @@ export const sistemasConfig = {
   id: "sistemas" as const,
   name: "Ingeniería de Sistemas",
   shortName: "Ing. de Sistemas",
-  referenceUrl: "https://www.unimagdalena.edu.co/presentacionPrograma/Programa/2",
+  referenceUrl: "https://umg.edu.gt/ingenieria/sistemas",
   description:
     "Programa enfocado en el desarrollo de software, algoritmos, arquitectura computacional, bases de datos, redes y gestión de tecnologías de la información.",
   storagePrefix: "malla-sistemas",

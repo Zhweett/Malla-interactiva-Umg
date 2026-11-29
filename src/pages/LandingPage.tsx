@@ -38,7 +38,7 @@ export default function LandingPage() {
             <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: C.orange500, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg viewBox="0 0 24 24" fill="white" width={17} height={17}><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             </div>
-            <span style={{ fontFamily: "var(--font-display)", color: "white", fontSize: 17, display: "inline-block" }}>Malla interactiva Unimagdalena</span>
+            <span style={{ fontFamily: "var(--font-display)", color: "white", fontSize: 17, display: "inline-block" }}>Malla interactiva UMG</span>
           </div>
 
           <a href="#carreras" className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:underline">
@@ -70,7 +70,7 @@ export default function LandingPage() {
               <em style={{ color: C.orange300 }}>clara y navegable.</em>
             </h1>
             <p style={{ fontSize: 16, lineHeight: 1.75, color: C.dorado, fontWeight: 300, marginBottom: 32, maxWidth: 440 }}>
-              Consulta las materias, sus prerrequisitos y créditos de la Universidad del Magdalena. Planifica tu semestre y lleva el control de tu avance desde el navegador.
+              Consulta las materias, sus prerrequisitos y créditos. Planifica tu semestre y lleva el control de tu avance desde el navegador.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <Link to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 26px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
@@ -174,7 +174,7 @@ export default function LandingPage() {
             <div style={{ width: 26, height: 26, borderRadius: 5, backgroundColor: C.orange500, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg viewBox="0 0 24 24" fill="white" width={14} height={14}><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             </div>
-            <span style={{ fontFamily: "var(--font-display)", color: "white", fontSize: 15 }}>Malla interactiva Unimagdalena</span>
+            <span style={{ fontFamily: "var(--font-display)", color: "white", fontSize: 15 }}>Malla interactiva UMG</span>
           </div>
           <p style={{ fontSize: 12, color: C.navy300 }}>Proyecto estudiantil independiente.</p>
         </div>
