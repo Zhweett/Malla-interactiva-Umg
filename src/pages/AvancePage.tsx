@@ -132,7 +132,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
     totalCredits,
   } = plan;
 
-  const { approved, grades, legacyGrades, saveError, toggle, setMany, setAttempt, reset } = useProgress(careerId);
+  const { approved, grades, saveError, toggle, setMany, setAttempt, reset } = useProgress(careerId);
   const [excludedEnglish, setExcludedEnglish] = useState<Set<string>>(() => new Set());
 
   const approvedCredits = creditsOf(approved);
@@ -163,8 +163,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
     return attempts?.length && !attempts.some((n) => n >= PASSING);
   });
   const passedGraded = gradedCourses.filter((c) => grades[c.id].some((n) => n >= PASSING));
-  const hasLegacy = Object.keys(legacyGrades).length > 0;
-  const hasData = approved.size > 0 || Object.keys(grades).length > 0 || hasLegacy;
+  const hasData = approved.size > 0 || Object.keys(grades).length > 0;
 
   return (
     <main className="min-h-dvh bg-white font-sans">
@@ -286,16 +285,10 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-slate-200 py-2 text-sm text-slate-700">
             <p>
               Notas de 0 a {MAX_GRADE} · Aprobación desde {PASSING} puntos.{" "}
-              <a href="https://umg.edu.gt/pdf/normas/Normas_Academicas_UMG.pdf" target="_blank" rel="noreferrer" className="font-semibold text-[#1a4c5e] underline">Normas UMG</a>
+              <a href="https://www.unimagdalena.edu.co/Content/Public/Docs/reglamento_estudiantil.pdf" target="_blank" rel="noreferrer" className="font-semibold text-[#1a4c5e] underline">Reglamento estudiantil de la Universidad del Magdalena</a>
             </p>
             {hasData && <ProgressReset reset={reset} career={plan.shortName} />}
           </div>
-          {hasLegacy && (
-            <p className="mb-4 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">
-              Las notas guardadas con la escala anterior (0–500) se muestran en sus materias como historial. El promedio se calcula con las notas de 0 a 100.
-            </p>
-          )}
-
           {/* Semestres con notas */}
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {semesters.map((sem) => {
@@ -349,8 +342,9 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
                                 type="button"
                                 onClick={() => toggle(course.id)}
                                 aria-pressed={isDone}
-                                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded text-left"
-                                title={isDone ? "Desmarcar aprobación" : "Marcar como aprobada"}
+                                disabled={isLocked}
+                                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded text-left disabled:cursor-not-allowed disabled:opacity-60"
+                                title={isLocked ? "Completa primero los requisitos pendientes" : isDone ? "Desmarcar aprobación" : "Marcar como aprobada"}
                               >
                                 <span className={`flex size-5 shrink-0 items-center justify-center rounded border ${isDone ? "border-green-800 bg-green-800" : "border-slate-500 bg-white"}`} aria-hidden="true">
                                   {isDone && <CheckIcon color="#fff" />}
@@ -373,12 +367,6 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
                                 {creditsNeeded > 0 && `Faltan ${creditsNeeded} créditos`}
                               </p>
                             )}
-                            {legacyGrades[course.id]?.length > 0 && (
-                              <p className="ml-7 mt-1 text-xs text-slate-600">
-                                Historial (0–500): {legacyGrades[course.id].join(", ")}
-                              </p>
-                            )}
-
                             {/* Filas de intentos */}
                             <details open={attempts.length > 0} className="ml-7 text-sm text-slate-700">
                               <summary className="min-h-11 cursor-pointer rounded py-3 font-semibold text-[#1a4c5e]">Notas</summary>

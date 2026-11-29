@@ -18,7 +18,7 @@ export default function SiteHeader({ careerId, view, title, note }: SiteHeaderPr
     <header className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 text-white sm:px-6" style={{ background: INK }}>
       <div className="min-w-0">
         <Link to="/" className="inline-flex min-h-8 items-center text-sm font-semibold text-white/85 hover:underline">
-          Malla interactiva UMG
+          Malla interactiva Unimagdalena
         </Link>
         <h1 className="text-xl font-bold leading-tight">{title}</h1>
         <p className="mt-1 text-sm text-white/80">{note}</p>

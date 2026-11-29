@@ -4,7 +4,7 @@ export const electronicaConfig = {
   id: "electronica" as const,
   name: "Ingeniería Electrónica",
   shortName: "Ing. Electrónica",
-  referenceUrl: "https://umg.edu.gt/ingenieria/electronica",
+  referenceUrl: "https://www.unimagdalena.edu.co/presentacionPrograma/Programa/1005",
   description:
     "Programa orientado al diseño, análisis y aplicación de sistemas electrónicos, de comunicaciones y control. Combina fundamentos matemáticos sólidos con laboratorios de hardware y proyectos de integración.",
   storagePrefix: "malla-electronica",
