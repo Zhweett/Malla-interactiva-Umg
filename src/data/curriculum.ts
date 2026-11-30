@@ -110,7 +110,7 @@ export interface CareerPlan extends CareerConfig {
   getCourseArea: (id: string) => CourseArea;
 }
 
-export const INK = "#1a4c5e";
+export const INK = "#164050";
 
 export const yearColor = (year: number) => (year % 2 === 0 ? "#e2f0e2" : "#fce8e2");
 

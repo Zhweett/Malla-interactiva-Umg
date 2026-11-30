@@ -1,5 +1,10 @@
 import { useRef, useState } from "react";
-import type { ProgressExportPayload } from "@/lib/progress";
+import type {
+  ProgressExportPayload,
+  ScheduleSlot,
+  SemesterCourseCutMaxima,
+  SemesterCourseGrades,
+} from "@/lib/progress";
 import type { CareerPlan } from "@/data/curriculum";
 
 interface ExportImportModalProps {
@@ -7,7 +12,15 @@ interface ExportImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   getExportData: () => ProgressExportPayload;
-  onImport: (data: { approved?: string[]; enrolled?: string[]; grades?: Record<string, number[]> }) => void;
+  onImport: (data: {
+    approved?: string[];
+    enrolled?: string[];
+    grades?: Record<string, number[]>;
+    currentSemesterGrades?: Record<string, SemesterCourseGrades>;
+    currentSemesterCutMaxima?: Record<string, SemesterCourseCutMaxima>;
+    schedules?: Record<string, ScheduleSlot[]>;
+    version?: number;
+  }) => void;
 }
 
 export default function ExportImportModal({
@@ -77,6 +90,10 @@ export default function ExportImportModal({
           approved: Array.isArray(parsed.approved) ? parsed.approved : [],
           enrolled: Array.isArray(parsed.enrolled) ? parsed.enrolled : [],
           grades: parsed.grades && typeof parsed.grades === "object" ? parsed.grades : {},
+          currentSemesterGrades: parsed.currentSemesterGrades && typeof parsed.currentSemesterGrades === "object" ? parsed.currentSemesterGrades : {},
+          currentSemesterCutMaxima: parsed.currentSemesterCutMaxima && typeof parsed.currentSemesterCutMaxima === "object" ? parsed.currentSemesterCutMaxima : {},
+          schedules: parsed.schedules && typeof parsed.schedules === "object" ? parsed.schedules : {},
+          version: typeof parsed.version === "number" ? parsed.version : undefined,
         });
 
         setFeedback({ type: "success", message: "¡Avance y notas importados con éxito!" });
@@ -94,11 +111,11 @@ export default function ExportImportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl text-slate-800"
+        className="modal-surface w-full max-w-md bg-white p-6 text-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">

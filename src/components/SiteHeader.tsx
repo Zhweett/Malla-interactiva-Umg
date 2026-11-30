@@ -1,4 +1,4 @@
-import { INK, type CareerId } from "@/data/curriculum";
+import { type CareerId } from "@/data/curriculum";
 import { careerRoute, Link } from "@/lib/router";
 
 const views = [
@@ -28,14 +28,13 @@ export default function SiteHeader({
 }: SiteHeaderProps) {
   return (
     <header
-      className="flex flex-none items-center justify-between gap-3 px-4 py-2.5 text-white sm:px-6"
-      style={{ background: INK }}
+      className="site-header flex flex-none items-center justify-between gap-3 px-4 py-3 text-white sm:px-6"
     >
       {/* Lado izquierdo: Botón Inicio (casa) + Título y carrera */}
       <div className="flex items-center gap-3 min-w-0">
         <Link
           to="/"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/90 hover:bg-white/20 transition-colors"
+          className="site-home flex size-10 shrink-0 items-center justify-center rounded-xl text-white/90"
           title="Volver a la página principal"
           aria-label="Página principal"
         >
@@ -75,12 +74,12 @@ export default function SiteHeader({
       </div>
 
       {/* Lado derecho: Acciones minimalistas (Buscar icon, Respaldo icon) + Tabs */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="site-header-actions flex items-center gap-1.5 shrink-0">
         {onOpenSearch && (
           <button
             type="button"
             onClick={onOpenSearch}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-white/10 px-2.5 text-xs text-white/90 hover:bg-white/20 transition-colors"
+            className="site-action flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs text-white/90"
             title="Buscar asignaturas (Ctrl+K)"
             aria-label="Buscar asignaturas"
           >
@@ -102,7 +101,7 @@ export default function SiteHeader({
           <button
             type="button"
             onClick={onOpenExportImport}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-white/10 px-2 text-xs text-white/90 hover:bg-white/20 transition-colors"
+            className="site-action flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs text-white/90"
             title="Exportar o importar avance"
             aria-label="Exportar o importar avance"
           >
@@ -121,9 +120,7 @@ export default function SiteHeader({
               key={tab.id}
               to={careerRoute(careerId, tab.id)}
               aria-current={view === tab.id ? "page" : undefined}
-              className={`inline-flex h-8 items-center rounded-md px-2.5 text-xs font-bold transition-colors ${
-                view === tab.id ? "bg-white text-[#1a4c5e]" : "text-white/80 hover:bg-white/10"
-              }`}
+              className="site-tab inline-flex h-9 items-center px-2.5 text-xs font-bold text-white/80 hover:bg-white/10 hover:text-white"
             >
               {tab.label}
             </Link>

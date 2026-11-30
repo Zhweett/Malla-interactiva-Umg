@@ -14,7 +14,7 @@ import {
 } from "@/data/curriculum";
 import { useProgress, PASSING, MAX_GRADE, MAX_ATTEMPTS } from "@/lib/progress";
 
-const GREEN  = "#1a7a3a";
+const GREEN  = "#16a34a";
 const RED    = "#c0392b";
 const AMBER  = "#d97706";
 
@@ -22,14 +22,14 @@ function Meter({ value, total, color = INK }: { value: number; total: number; co
   const pct = total === 0 ? 0 : Math.round((value / total) * 100);
   return (
     <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "rgba(26,76,94,0.12)" }}>
-      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color, transition: "width 0.25s ease-out" }} />
+      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${color}, ${color === GREEN ? "#4ade80" : "#0ea5e9"})`, transition: "width 0.25s ease-out" }} />
     </div>
   );
 }
 
 function StatTile({ label, value, hint, accent }: { label: string; value: string; hint: string; accent?: string }) {
   return (
-    <div className="border rounded px-4 py-3 bg-white" style={{ borderColor: "#e0e0e0" }}>
+    <div className="stat-tile border px-4 py-3 bg-white" style={{ borderColor: "#e5e7eb" }}>
       <div className="text-sm font-semibold" style={{ color: "rgba(26,76,94,0.8)" }}>{label}</div>
       <div className="text-2xl font-bold tabular-nums leading-tight mt-1" style={{ color: accent ?? INK }}>{value}</div>
       <div className="mt-0.5 text-sm text-slate-600">{hint}</div>
@@ -207,7 +207,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
   };
 
   return (
-    <main className="min-h-dvh bg-white font-sans">
+    <main className="min-h-dvh bg-[#fafbfc] font-sans">
       <SiteHeader
         careerId={careerId}
         view="avance"
@@ -289,7 +289,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
           <StatTile label="Disponibles ahora" value={`${available.length}`} hint="con prerrequisitos cumplidos" />
           <StatTile label="Semestres completos" value={`${completeSemesters.length}/${semesters.length}`} hint="todas sus materias aprobadas" />
           {gradedCourses.length > 0 && (
-            <div className="col-span-full rounded border bg-white px-4 py-3 sm:col-span-2" style={{ borderColor: "#e0e0e0" }}>
+            <div className="stat-tile col-span-full border bg-white px-4 py-3 sm:col-span-2" style={{ borderColor: "#e5e7eb" }}>
               <div className="mb-1 text-sm font-semibold" style={{ color: "rgba(26,76,94,0.6)" }}>Promedio ponderado</div>
               <div className="text-2xl font-bold tabular-nums leading-tight" style={{ color: weightedAvg === null ? INK : weightedAvg >= PASSING ? GREEN : RED }}>
                 {weightedAvg === null ? "—" : Math.round(weightedAvg)}
@@ -389,7 +389,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
             const allDone = done.length === ids.length;
 
             return (
-              <div key={sem.number} className="border rounded overflow-hidden" style={{ borderColor: "#e0e0e0" }}>
+              <div key={sem.number} className="semester-card border overflow-hidden bg-white" style={{ borderColor: "#e5e7eb" }}>
                 <div className="px-3 py-2" style={{ background: yearColor(sem.year) }}>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-lg leading-none tabular-nums" style={{ color: INK }}>{sem.number}</span>
@@ -499,7 +499,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
                             </p>
                           )}
                           {/* Filas de intentos */}
-                          <details open={attempts.length > 0} className="ml-7 text-sm text-slate-700">
+                          <details open={attempts.length > 0} className="note-details ml-7 text-sm text-slate-700">
                             <summary className="min-h-11 cursor-pointer rounded py-2 font-semibold text-[#1a4c5e]">Notas</summary>
                             <div className="space-y-1 pb-2">
                               {Array.from({ length: visibleSlots }, (_, i) => (

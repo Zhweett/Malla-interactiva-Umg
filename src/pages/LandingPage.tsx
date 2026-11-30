@@ -3,14 +3,14 @@ import { careerRoute, Link } from "@/lib/router";
 import { CAREER_LIST, DEFAULT_CAREER, getCareerPlan, type CareerId, type CareerPlan } from "@/data/curriculum";
 
 const C = {
-  navy950: "#0d1e2e",
-  navy900: "#122436",
-  navy800: "#1a3040",
+  navy950: "#0c1b2a",
+  navy900: "#102c3b",
+  navy800: "#164050",
   navy300: "#7aaabf",
   navy200: "#b0ceda",
   navy100: "#dceef5",
-  orange500: "#e07c18",
-  orange400: "#f0921e",
+  orange500: "#e8841a",
+  orange400: "#f29a32",
   orange300: "#f5b45a",
   orange100: "#fef0dc",
   blush50: "#fdf4f3",
@@ -32,23 +32,23 @@ export default function LandingPage() {
     <div style={{ fontFamily: "var(--font-body)", backgroundColor: "#fff", color: C.gray800 }}>
 
       {/* NAV */}
-      <nav style={{ backgroundColor: C.navy950, position: "fixed", top: 0, left: 0, right: 0, zIndex: 50, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <nav className="landing-nav" style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 50, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 60 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: C.orange500, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div className="brand-mark" style={{ width: 32, height: 32, borderRadius: 9, background: `linear-gradient(135deg, ${C.orange500}, ${C.orange300})`, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg viewBox="0 0 24 24" fill="white" width={17} height={17}><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
             </div>
             <span style={{ fontFamily: "var(--font-display)", color: "white", fontSize: 17, display: "inline-block" }}>Malla interactiva Unimagdalena</span>
           </div>
 
-          <a href="#carreras" className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:underline">
+          <a href="#carreras" className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-semibold text-white hover:bg-white/10">
             Carreras
           </a>
         </div>
       </nav>
 
       {/* HERO */}
-      <section className="landing-hero" style={{ paddingTop: 110, paddingBottom: 72, paddingLeft: 24, paddingRight: 24, background: `linear-gradient(170deg, ${C.navy950} 0%, ${C.navy800} 52%, #f7f8fa 52%)` }}>
+      <section className="landing-hero" style={{ paddingTop: 118, paddingBottom: 82, paddingLeft: 24, paddingRight: 24, background: `linear-gradient(155deg, ${C.navy950} 0%, ${C.navy800} 56%, #f7f8fa 56.15%)` }}>
         <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 56, alignItems: "center" }} className="hero-grid">
           <div>
             <label className="mb-5 inline-flex max-w-full items-center">
@@ -65,7 +65,7 @@ export default function LandingPage() {
               </select>
             </label>
 
-            <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(2.2rem,4.5vw,3.2rem)", lineHeight: 1.08, fontWeight: 400, color: "white", margin: "0 0 18px" }}>
+            <h1 className="hero-title" style={{ fontFamily: "var(--font-display)", fontSize: "clamp(2.35rem,4.7vw,3.55rem)", lineHeight: 1.06, fontWeight: 800, color: "white", margin: "0 0 20px" }}>
               La malla de tu carrera,{" "}
               <em style={{ color: C.orange300 }}>clara y navegable.</em>
             </h1>
@@ -73,14 +73,14 @@ export default function LandingPage() {
               Consulta las materias, sus prerrequisitos y créditos de la Universidad del Magdalena. Planifica tu semestre y lleva el control de tu avance desde el navegador.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <Link to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 26px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
+              <Link className="primary-cta" to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 26px", borderRadius: 10, fontSize: 14, fontWeight: 700, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
                 Explorar {activePlan.shortName}
               </Link>
-              <Link to={careerRoute(selectedCareer, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 22px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.22)", textDecoration: "none" }}>
+              <Link className="semester-cta" to={careerRoute(selectedCareer, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 22px", borderRadius: 10, fontSize: 14, fontWeight: 700, backgroundColor: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.22)", textDecoration: "none" }}>
                 Mi Semestre
               </Link>
               <Link to={careerRoute(selectedCareer, "avance")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 22px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.22)", textDecoration: "none" }}>
-                Ver avance
+                    <span aria-hidden="true">↗</span> Ver avance
               </Link>
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function LandingPage() {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 48 }} className="info-grid">
             {CAREER_LIST.map((career) => (
-              <div key={career.id} style={{ borderRadius: 14, border: `1px solid ${C.gray200}`, padding: "26px 28px", backgroundColor: C.gray50, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
+              <div className="career-card" key={career.id} style={{ borderRadius: 14, border: `1px solid ${C.gray200}`, padding: "28px 30px", backgroundColor: C.gray50, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 22 }}>
                 <div>
                   <h3 style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 400, color: C.gray800, margin: "8px 0 12px" }}>
                     {career.name}
@@ -115,7 +115,7 @@ export default function LandingPage() {
                       { val: String(career.totalCredits), lbl: "créditos" },
                       { val: String(career.allCourses.length), lbl: "asignaturas" },
                     ].map(({ val, lbl }) => (
-                      <div key={lbl} style={{ textAlign: "center", borderRadius: 10, padding: "8px 10px", backgroundColor: "white", border: `1px solid ${C.gray200}`, minWidth: 68 }}>
+                      <div className="stat-badge" key={lbl} style={{ textAlign: "center", borderRadius: 10, padding: "9px 11px", backgroundColor: "white", border: `1px solid ${C.gray200}`, minWidth: 70 }}>
                         <div style={{ fontSize: 22, fontWeight: 700, color: C.orange500, fontFamily: "var(--font-mono)", lineHeight: 1 }}>{val}</div>
                         <div style={{ fontSize: 11.5, color: C.gray600, marginTop: 4 }}>{lbl}</div>
                       </div>
@@ -123,12 +123,12 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <Link to={careerRoute(career.id, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
-                    Abrir malla
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", borderTop: `1px solid ${C.gray200}`, paddingTop: 18 }}>
+                  <Link className="primary-cta" to={careerRoute(career.id, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 700, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
+                    <span aria-hidden="true">→</span> Abrir malla
                   </Link>
-                  <Link to={careerRoute(career.id, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: "white", color: C.navy950, border: `1px solid ${C.gray200}`, textDecoration: "none" }}>
-                    Mi Semestre
+                  <Link className="semester-cta" to={careerRoute(career.id, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 700, backgroundColor: "white", color: C.navy950, border: `1px solid ${C.gray200}`, textDecoration: "none" }}>
+                    <span aria-hidden="true">◫</span> Mi Semestre
                   </Link>
                   <Link to={careerRoute(career.id, "avance")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: "white", color: C.navy950, border: `1px solid ${C.gray200}`, textDecoration: "none" }}>
                     Seguimiento de avance
@@ -144,8 +144,8 @@ export default function LandingPage() {
               { icon: "✓", title: "Registro por carrera", desc: "Tu progreso y notas se guardan en este navegador para cada carrera." },
               { icon: "◎", title: "Vista por semestre", desc: "Navega año a año y entiende la secuencia lógica del plan de estudios completo." },
             ].map(({ icon, title, desc }) => (
-              <div key={title} style={{ display: "flex", gap: 14, padding: "16px 18px", borderRadius: 10, border: `1px solid ${C.gray100}`, backgroundColor: "white" }}>
-                <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: C.orange100, color: C.orange500, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700, flexShrink: 0 }}>{icon}</div>
+              <div className="feature-card" key={title} style={{ display: "flex", gap: 14, padding: "18px 20px", borderRadius: 10, border: `1px solid ${C.gray100}`, backgroundColor: "white" }}>
+                <div style={{ width: 34, height: 34, borderRadius: 999, background: `linear-gradient(145deg, ${C.orange100}, white)`, color: C.orange500, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700, flexShrink: 0 }}>{icon}</div>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: C.gray800, marginBottom: 3 }}>{title}</div>
                   <div style={{ fontSize: 13, color: C.gray600, lineHeight: 1.6, fontWeight: 300 }}>{desc}</div>
@@ -166,7 +166,7 @@ export default function LandingPage() {
             Sin registro. Sin instalación. Abre la malla de tu carrera y comienza a planificar.
           </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", padding: "13px 26px", borderRadius: 10, fontSize: 14.5, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
+            <Link className="primary-cta" to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", padding: "13px 26px", borderRadius: 10, fontSize: 14.5, fontWeight: 700, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
               Abrir malla de {activePlan.shortName}
             </Link>
           </div>
@@ -199,7 +199,7 @@ export default function LandingPage() {
 
 function MeshPreview({ plan }: { plan: CareerPlan }) {
   return (
-    <section aria-label="Vista previa del plan" className="min-w-0 overflow-hidden rounded-xl bg-white shadow-2xl">
+    <section aria-label="Vista previa del plan" className="mesh-preview min-w-0 overflow-hidden rounded-2xl bg-white">
       <div className="bg-[#122436] px-4 py-3 text-white">
         <h2 className="font-semibold">Vista previa · {plan.shortName}</h2>
         <p className="text-sm text-[#b0ceda]">{plan.semesters.length} semestres</p>

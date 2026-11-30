@@ -16,7 +16,7 @@ import { useProgress } from "@/lib/progress";
 
 const ARROW_COLOR = "#6b1f82";
 const ARROW_CROSS_COLOR = "#d97706";
-const GREEN = "#1a7a3a";
+const GREEN = "#16a34a";
 const CARD_W = 148;
 const COL_GAP = 44;
 const HOP_R = 5;
@@ -100,7 +100,7 @@ function Meter({ value, total, color = INK }: { value: number; total: number; co
   const pct = total === 0 ? 0 : Math.round((value / total) * 100);
   return (
     <div className="h-1 w-full rounded-full overflow-hidden" style={{ background: "rgba(26,76,94,0.12)" }}>
-      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color, transition: "width 0.25s ease-out" }} />
+      <div className={`h-full rounded-full ${color === GREEN ? "gradient-meter" : ""}`} style={{ width: `${pct}%`, background: color, transition: "width 0.25s ease-out" }} />
     </div>
   );
 }
@@ -217,7 +217,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
   }));
 
   return (
-    <main className="flex h-dvh flex-col bg-white font-sans">
+    <main className="flex h-dvh flex-col bg-[#fafbfc] font-sans">
       <SiteHeader
         careerId={careerId}
         view="malla"
@@ -235,7 +235,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
       )}
 
       {/* Single compact summary + area filter bar */}
-      <section aria-label="Resumen del avance y filtros" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#dce5e9] bg-slate-50 px-4 py-2 sm:px-6">
+      <section aria-label="Resumen del avance y filtros" className="stats-bar flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#dce5e9] px-4 py-2.5 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-xl font-bold tabular-nums leading-none text-[#1a4c5e]">{percent}%</span>
@@ -440,7 +440,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
                           onBlur={() => setHovered(null)}
                           aria-disabled={isLocked}
                           onClick={() => { if (!isLocked) toggle(course.id); }}
-                          className={`min-h-11 select-none text-center ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
+                        className={`course-card min-h-11 select-none text-center ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
                           title={isLocked ? lockReasons : isDone ? "Clic: desmarcar aprobación" : "Clic: marcar aprobada"}
                           style={{
                             width: CARD_W - 8,
@@ -516,7 +516,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
           </div>
 
           {/* Legend */}
-          <div className="flex items-center gap-5 px-6 py-3 border-t flex-wrap" style={{ borderColor: "#e0e0e0" }}>
+          <div className="legend-pills flex items-center gap-2.5 px-6 py-3 border-t flex-wrap bg-slate-50/70" style={{ borderColor: "#e5e7eb" }}>
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-3 h-3 rounded-sm" style={{ background: GREEN }} />
               <span className="text-[10.5px] text-gray-500">Aprobada</span>

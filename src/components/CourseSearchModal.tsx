@@ -45,11 +45,11 @@ export default function CourseSearchModal({
       role="dialog"
       aria-modal="true"
       aria-label="Buscar asignatura"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-16 backdrop-blur-xs"
+      className="modal-backdrop fixed inset-0 z-50 flex items-start justify-center p-4 pt-16"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl"
+        className="modal-surface w-full max-w-xl overflow-hidden bg-white"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center border-b border-slate-200 px-4 py-3 bg-slate-50">
@@ -101,7 +101,7 @@ export default function CourseSearchModal({
                     onSelectCourse(course.id);
                     onClose();
                   }}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left rounded-lg hover:bg-slate-50 transition-colors"
+                  className="interactive-card w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left rounded-xl hover:bg-slate-50"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">

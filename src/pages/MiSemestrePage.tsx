@@ -14,20 +14,24 @@ import {
   useProgress,
   PASSING,
   MAX_GRADE,
-  type SemesterCourseGrades,
+  MAX_ATTEMPTS,
+  DEFAULT_CUT_MAXIMA,
   type ScheduleSlot,
+  type SemesterCourseCutMaxima,
+  type SemesterCourseGrades,
 } from "@/lib/progress";
-import { careerRoute, Link } from "@/lib/router";
+import { careerRoute, Link, navigate } from "@/lib/router";
 
 /* ───────── constants ───────── */
-const GREEN = "#1a7a3a";
+const GREEN = "#16a34a";
 const RED = "#c0392b";
 const AMBER = "#d97706";
-const SKY = "#0284c7";
+const SKY = "#0ea5e9";
 const CREDIT_LIMIT = 19;
 
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
-const HOURS = Array.from({ length: 15 }, (_, i) => i + 7); // 7..21
+const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 6..22
+const TIME_SLOTS = HOURS.slice(0, -1); // 6..21, each row ends one hour later
 
 /* ───────── tiny helpers ───────── */
 function fmt(n: number) {
@@ -45,6 +49,108 @@ function Pill({ children, color, bg }: { children: React.ReactNode; color: strin
   );
 }
 
+function CutMaximaEditor({
+  courseName,
+  maxima,
+  grades,
+  onSave,
+}: {
+  courseName: string;
+  maxima: SemesterCourseCutMaxima;
+  grades: SemesterCourseGrades;
+  onSave: (maxima: SemesterCourseCutMaxima) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(() => ({
+    c1: String(maxima.c1),
+    c2: String(maxima.c2),
+    c3: String(maxima.c3),
+  }));
+
+  const parsed = {
+    c1: Number(draft.c1),
+    c2: Number(draft.c2),
+    c3: Number(draft.c3),
+  };
+  const total = parsed.c1 + parsed.c2 + parsed.c3;
+  const positive = Object.values(parsed).every((value) => Number.isFinite(value) && value > 0);
+  const fitsGrades =
+    (grades.c1 === undefined || grades.c1 <= parsed.c1) &&
+    (grades.c2 === undefined || grades.c2 <= parsed.c2) &&
+    (grades.c3 === undefined || grades.c3 <= parsed.c3);
+  const valid = positive && Math.abs(total - MAX_GRADE) < 0.001 && fitsGrades;
+
+  if (!editing) {
+    return (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-2 text-[11px]">
+        <span className="text-slate-600">
+          Máximos: <strong>{maxima.c1}</strong> · <strong>{maxima.c2}</strong> · <strong>{maxima.c3}</strong> pts
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft({ c1: String(maxima.c1), c2: String(maxima.c2), c3: String(maxima.c3) });
+            setEditing(true);
+          }}
+          className="min-h-8 rounded px-2 font-bold text-sky-700 underline underline-offset-2"
+        >
+          Cambiar distribución
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-3 rounded-md border border-sky-200 bg-sky-50/60 p-2.5">
+      <p className="mb-2 text-[11px] font-semibold text-slate-700">
+        Puntos máximos por corte · deben sumar {MAX_GRADE}
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {(["c1", "c2", "c3"] as const).map((corte, index) => (
+          <label key={corte} className="text-[10px] font-semibold text-slate-600">
+            Corte {index + 1}
+            <input
+              type="number"
+              min={1}
+              max={MAX_GRADE}
+              step="any"
+              inputMode="decimal"
+              aria-label={`Máximo del corte ${index + 1} de ${courseName}`}
+              value={draft[corte]}
+              onChange={(event) => setDraft((current) => ({ ...current, [corte]: event.target.value }))}
+              className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-center text-sm font-bold tabular-nums outline-none focus:border-sky-500"
+            />
+          </label>
+        ))}
+      </div>
+      <p className={`mt-2 text-[10px] font-semibold ${valid ? "text-green-700" : "text-red-700"}`}>
+        Total: {Number.isFinite(total) ? fmt(total) : "—"} / {MAX_GRADE} pts
+        {!fitsGrades && " · Un máximo no puede ser menor que la nota ya registrada"}
+      </p>
+      <div className="mt-2 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="min-h-9 rounded px-2 text-[11px] font-semibold text-slate-600"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={!valid}
+          onClick={() => {
+            onSave(parsed);
+            setEditing(false);
+          }}
+          className="min-h-9 rounded bg-sky-700 px-3 text-[11px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Guardar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════════
    SECTION 1 — Calculadora de notas por cortes
    ═══════════════════════════════════════════════════════════════ */
@@ -53,12 +159,16 @@ function GradeCalcSection({
   plan,
   enrolledIds,
   currentSemesterGrades,
+  currentSemesterCutMaxima,
   onSetCorte,
+  onSetCorteMaxima,
 }: {
   plan: ReturnType<typeof getCareerPlan>;
   enrolledIds: Set<string>;
   currentSemesterGrades: Record<string, SemesterCourseGrades>;
+  currentSemesterCutMaxima: Record<string, SemesterCourseCutMaxima>;
   onSetCorte: (id: string, corte: "c1" | "c2" | "c3", value: number | undefined) => void;
+  onSetCorteMaxima: (id: string, maxima: SemesterCourseCutMaxima) => void;
 }) {
   const courses = [...enrolledIds]
     .map((id) => plan.courseById.get(id)!)
@@ -76,16 +186,14 @@ function GradeCalcSection({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {courses.map((course) => {
           const g = currentSemesterGrades[course.id] ?? {};
+          const maxima = currentSemesterCutMaxima[course.id] ?? DEFAULT_CUT_MAXIMA;
           const area = course.area ? COURSE_AREAS[course.area] : null;
 
           const c1 = g.c1;
           const c2 = g.c2;
           const c3 = g.c3;
 
-          const accumulated =
-            (c1 !== undefined ? c1 * 0.3 : 0) +
-            (c2 !== undefined ? c2 * 0.3 : 0) +
-            (c3 !== undefined ? c3 * 0.4 : 0);
+          const accumulated = (c1 ?? 0) + (c2 ?? 0) + (c3 ?? 0);
 
           const filledCortes = [c1, c2, c3].filter((v) => v !== undefined).length;
 
@@ -101,25 +209,23 @@ function GradeCalcSection({
               neededColor = RED;
             }
           } else {
-            // Weights of remaining cuts
-            const remaining: { corte: string; w: number }[] = [];
-            if (c1 === undefined) remaining.push({ corte: "C1", w: 0.3 });
-            if (c2 === undefined) remaining.push({ corte: "C2", w: 0.3 });
-            if (c3 === undefined) remaining.push({ corte: "C3", w: 0.4 });
-            const totalW = remaining.reduce((s, r) => s + r.w, 0);
+            const remaining: { corte: string; max: number }[] = [];
+            if (c1 === undefined) remaining.push({ corte: "C1", max: maxima.c1 });
+            if (c2 === undefined) remaining.push({ corte: "C2", max: maxima.c2 });
+            if (c3 === undefined) remaining.push({ corte: "C3", max: maxima.c3 });
+            const remainingMax = remaining.reduce((sum, item) => sum + item.max, 0);
             const deficit = PASSING - accumulated;
 
             if (deficit <= 0) {
               neededMsg = `Ya alcanza ${PASSING} pts (${fmt(accumulated)} acum.)`;
               neededColor = GREEN;
             } else {
-              const avg = deficit / totalW;
-              if (avg > MAX_GRADE) {
-                neededMsg = `Imposible aprobar (necesita >${MAX_GRADE} en ${remaining.map((r) => r.corte).join("+")})`;
+              if (deficit > remainingMax) {
+                neededMsg = `Imposible aprobar: necesita ${fmt(deficit)} y quedan ${fmt(remainingMax)} pts`;
                 neededColor = RED;
               } else {
-                neededMsg = `Necesita ~${fmt(avg)} promedio en ${remaining.map((r) => r.corte).join("+")} para aprobar`;
-                neededColor = avg > 400 ? AMBER : INK;
+                neededMsg = `Necesita ${fmt(deficit)} de ${fmt(remainingMax)} pts disponibles en ${remaining.map((r) => r.corte).join("+")}`;
+                neededColor = deficit / remainingMax > 0.8 ? AMBER : INK;
               }
             }
           }
@@ -127,8 +233,11 @@ function GradeCalcSection({
           return (
             <div
               key={course.id}
-              className="rounded-lg border bg-white p-4"
-              style={{ borderColor: area ? area.cardBorder : "#e0e0e0" }}
+              className="grade-card border bg-white p-4"
+              style={{
+                borderColor: area ? area.cardBorder : "#e5e7eb",
+                background: `linear-gradient(180deg, ${area?.badgeBg ?? "#f8fafc"} 0, #fff 5.5rem)`,
+              }}
             >
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -148,10 +257,17 @@ function GradeCalcSection({
                 )}
               </div>
 
+              <CutMaximaEditor
+                courseName={course.name}
+                maxima={maxima}
+                grades={g}
+                onSave={(next) => onSetCorteMaxima(course.id, next)}
+              />
+
               {/* Three cut inputs */}
               <div className="mb-3 grid grid-cols-3 gap-2">
                 {(["c1", "c2", "c3"] as const).map((corte, i) => {
-                  const labels = ["Seg. 1 (30%)", "Seg. 2 (30%)", "Final (40%)"];
+                  const labels = [`Corte 1 (/${maxima.c1})`, `Corte 2 (/${maxima.c2})`, `Corte 3 (/${maxima.c3})`];
                   const val = g[corte];
                   return (
                     <div key={corte}>
@@ -162,7 +278,7 @@ function GradeCalcSection({
                         type="number"
                         inputMode="decimal"
                         min={0}
-                        max={MAX_GRADE}
+                        max={maxima[corte]}
                         step="any"
                         placeholder="—"
                         value={val !== undefined ? val : ""}
@@ -172,7 +288,7 @@ function GradeCalcSection({
                             onSetCorte(course.id, corte, undefined);
                           } else {
                             const num = Number(text);
-                            if (Number.isFinite(num) && num >= 0 && num <= MAX_GRADE) {
+                            if (Number.isFinite(num) && num >= 0 && num <= maxima[corte]) {
                               onSetCorte(course.id, corte, num);
                             }
                           }
@@ -266,16 +382,23 @@ function ScheduleSection({
   }
 
   return (
-    <section aria-label="Horario semanal">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>
-          Horario semanal
-        </h2>
+    <section aria-label="Horario semanal" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-600">Organización semanal</p>
+          <h2 className="font-display text-lg font-bold" style={{ color: INK }}>
+            Mi horario
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">Visualiza tus clases y edita los bloques desde la leyenda inferior.</p>
+        </div>
+        <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700">
+          {allSlots.length} bloque{allSlots.length === 1 ? "" : "s"} programado{allSlots.length === 1 ? "" : "s"}
+        </span>
       </div>
 
       {/* Timetable grid */}
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full border-collapse text-[11px]" style={{ minWidth: 640 }}>
+      <div className="schedule-table overflow-x-auto border border-slate-200 bg-white">
+        <table className="w-full text-[11px]" style={{ minWidth: 720 }}>
           <thead>
             <tr className="bg-slate-50">
               <th className="w-14 border-b border-r border-slate-200 px-1 py-2 text-center font-bold text-slate-500">
@@ -284,7 +407,7 @@ function ScheduleSection({
               {DAYS.map((day) => (
                 <th
                   key={day}
-                  className="border-b border-r border-slate-200 px-1 py-2 text-center font-bold last:border-r-0"
+                  className="border-b border-r px-1 py-3 text-center font-bold last:border-r-0"
                   style={{ color: INK }}
                 >
                   {day.slice(0, 3)}
@@ -293,34 +416,44 @@ function ScheduleSection({
             </tr>
           </thead>
           <tbody>
-            {HOURS.map((hour) => (
-              <tr key={hour} className="hover:bg-slate-50/50">
-                <td className="border-b border-r border-slate-200 px-1 py-1 text-center font-mono text-[10px] text-slate-400">
+            {TIME_SLOTS.map((hour) => (
+              <tr key={hour}>
+                <td className="schedule-time border-b border-r border-slate-200 px-2 py-1 text-center text-[10px]">
                   {hour}:00
                 </td>
                 {DAYS.map((day) => {
-                  const matches = allSlots.filter(
-                    (s) => s.day === day && s.startHour <= hour && s.endHour > hour
+                  const coveredByEarlierSlot = allSlots.some(
+                    (slot) => slot.day === day && slot.startHour < hour && slot.endHour > hour
                   );
+                  if (coveredByEarlierSlot) return null;
+
+                  const matches = allSlots.filter((slot) => slot.day === day && slot.startHour === hour);
+                  const duration = matches.length > 0
+                    ? Math.max(...matches.map((slot) => slot.endHour - slot.startHour))
+                    : 1;
                   return (
                     <td
                       key={day}
-                      className="relative border-b border-r border-slate-200 p-0 last:border-r-0"
-                      style={{ height: 32 }}
+                      rowSpan={duration}
+                      className="schedule-cell relative border-b border-r border-slate-200 p-0 last:border-r-0"
+                      style={{ height: 44 }}
                     >
                       {matches.map((m) => (
                         <div
                           key={m.courseId}
-                          className="absolute inset-0 flex items-center justify-center px-0.5 text-[9px] font-bold text-white leading-tight"
-                          style={{ backgroundColor: m.color + "dd" }}
+                          className="schedule-block flex items-center justify-center px-2 text-center text-[9px] font-bold text-white leading-tight"
+                          style={{
+                            minHeight: duration * 44 - 7,
+                            background: `linear-gradient(180deg, ${m.color}, ${m.color}cc)`,
+                          }}
                           title={`${m.courseName}${m.room ? ` — ${m.room}` : ""} (${m.startHour}:00–${m.endHour}:00)`}
                         >
-                          {hour === m.startHour && (
-                            <span className="truncate">
-                              {m.courseName.length > 12 ? m.courseName.slice(0, 10) + "…" : m.courseName}
-                              {m.room ? ` (${m.room})` : ""}
+                          <span>
+                            <span className="block">{m.courseName.length > 18 ? m.courseName.slice(0, 16) + "…" : m.courseName}</span>
+                            <span className="mt-1 block font-mono text-[8px] text-white/85">
+                              {m.startHour}:00–{m.endHour}:00{m.room ? ` · ${m.room}` : ""}
                             </span>
-                          )}
+                          </span>
                         </div>
                       ))}
                     </td>
@@ -333,7 +466,13 @@ function ScheduleSection({
       </div>
 
       {/* Quick legend + edit buttons per course */}
-      <div className="mt-3 flex flex-wrap gap-2">
+      {allSlots.length === 0 && (
+        <div className="mt-3 rounded-xl border border-dashed border-sky-200 bg-sky-50/50 px-4 py-3 text-center text-xs text-slate-600">
+          Aún no has agregado bloques. Selecciona una materia debajo para configurar su horario.
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
         {[...enrolledIds].map((id) => {
           const course = plan.courseById.get(id);
           if (!course) return null;
@@ -350,7 +489,7 @@ function ScheduleSection({
                   slots: schedules[id] ? [...schedules[id]] : [],
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-slate-50"
+              className="schedule-course-chip inline-flex items-center gap-2 border px-3 py-2 text-xs font-semibold"
               style={{ borderColor: color, color }}
             >
               <span className="size-2.5 rounded-sm" style={{ background: color }} />
@@ -391,7 +530,7 @@ function ScheduleEditor({
   onCancel: () => void;
 }) {
   const addSlot = () => {
-    onChange([...state.slots, { day: "Lunes", startHour: 7, endHour: 8 }]);
+    onChange([...state.slots, { day: "Lunes", startHour: 6, endHour: 7 }]);
   };
 
   const updateSlot = (i: number, patch: Partial<ScheduleSlot>) => {
@@ -404,7 +543,7 @@ function ScheduleEditor({
   };
 
   return (
-    <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-4">
+    <div className="schedule-editor mt-4 border border-sky-200 p-4">
       <h3 className="mb-3 text-sm font-bold" style={{ color: INK }}>
         Horario de <em>{state.courseName}</em>
       </h3>
@@ -515,7 +654,7 @@ function CargaSection({
   const over = enrolledCredits > CREDIT_LIMIT;
   return (
     <div
-      className="flex items-center gap-4 rounded-lg border px-4 py-3"
+      className="academic-load-card flex items-center gap-4 rounded-xl border px-4 py-3"
       style={{
         borderColor: over ? "#fca5a5" : "#e0e0e0",
         backgroundColor: over ? "#fef2f2" : "#f9fafb",
@@ -588,7 +727,7 @@ function UnlockablesSection({
   const sortedSems = [...bySem.entries()].sort((a, b) => a[0] - b[0]);
 
   return (
-    <section aria-label="Materias desbloqueables">
+    <section aria-label="Materias desbloqueables" className="unlockables-section">
       <h2 className="mb-1 text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>
         Se desbloquean al aprobar
       </h2>
@@ -635,10 +774,14 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
   const {
     approved,
     enrolled,
+    grades,
     currentSemesterGrades,
+    currentSemesterCutMaxima,
     schedules,
     saveError,
     setCorteGrade,
+    setCorteMaxima,
+    finishSemester,
     setScheduleSlots,
     reset,
     getExportData,
@@ -647,13 +790,20 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isExportImportOpen, setIsExportImportOpen] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
 
   const enrolledCredits = plan.creditsOf(enrolled);
+  const incompleteCourses = [...enrolled].filter((id) => {
+    const cuts = currentSemesterGrades[id];
+    return cuts?.c1 === undefined || cuts.c2 === undefined || cuts.c3 === undefined;
+  });
+  const attemptsAtLimit = [...enrolled].filter((id) => (grades[id]?.length ?? 0) >= MAX_ATTEMPTS);
+  const canFinishSemester = incompleteCourses.length === 0 && attemptsAtLimit.length === 0;
 
   /* ─── empty state ─── */
   if (enrolled.size === 0) {
     return (
-      <main className="flex h-dvh flex-col bg-white font-sans">
+      <main className="flex h-dvh flex-col bg-[#fafbfc] font-sans">
         <SiteHeader
           careerId={careerId}
           view="semestre"
@@ -686,7 +836,7 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
 
   /* ─── full page ─── */
   return (
-    <main className="flex h-dvh flex-col bg-white font-sans">
+    <main className="flex h-dvh flex-col bg-[#fafbfc] font-sans">
       <SiteHeader
         careerId={careerId}
         view="semestre"
@@ -721,7 +871,45 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
             <strong>{approved.size}</strong> aprobadas
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!canFinishSemester && (
+            <span className="text-[11px] font-semibold text-amber-800">
+              {incompleteCourses.length > 0
+                ? `Faltan notas en ${incompleteCourses.length} materia${incompleteCourses.length === 1 ? "" : "s"}`
+                : `${attemptsAtLimit.length} materia${attemptsAtLimit.length === 1 ? "" : "s"} alcanzaron el máximo de intentos`}
+            </span>
+          )}
+          {!confirmFinish ? (
+            <button
+              type="button"
+              disabled={!canFinishSemester}
+              onClick={() => setConfirmFinish(true)}
+              className="min-h-10 rounded-md bg-[#1a4c5e] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45"
+              title={canFinishSemester ? "Enviar las notas definitivas a Avance" : "Completa los tres cortes de todas las materias"}
+            >
+              Acabar semestre
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1">
+              <span className="text-[11px] font-semibold text-amber-900">¿Enviar las definitivas a Avance?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (finishSemester()) navigate(careerRoute(careerId, "avance"));
+                }}
+                className="min-h-9 rounded bg-[#1a4c5e] px-2.5 text-[11px] font-bold text-white"
+              >
+                Sí, acabar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmFinish(false)}
+                className="min-h-9 rounded px-2 text-[11px] font-semibold text-slate-600"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
           {(approved.size > 0 || enrolled.size > 0) && (
             <ProgressReset reset={reset} career={plan.shortName} />
           )}
@@ -739,7 +927,9 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
             plan={plan}
             enrolledIds={enrolled}
             currentSemesterGrades={currentSemesterGrades}
+            currentSemesterCutMaxima={currentSemesterCutMaxima}
             onSetCorte={setCorteGrade}
+            onSetCorteMaxima={setCorteMaxima}
           />
 
           {/* 2. Horario semanal */}

@@ -4,17 +4,24 @@ import { getCareerPlan, type CareerId, type CareerPlan } from "@/data/curriculum
 export const PASSING = 300;
 export const MAX_GRADE = 500;
 export const MAX_ATTEMPTS = 4;
+export const DEFAULT_CUT_MAXIMA: SemesterCourseCutMaxima = { c1: 150, c2: 150, c3: 200 };
 
 export interface SemesterCourseGrades {
-  c1?: number; // 30% Seguimiento 1
-  c2?: number; // 30% Seguimiento 2
-  c3?: number; // 40% Evaluación final
+  c1?: number;
+  c2?: number;
+  c3?: number;
+}
+
+export interface SemesterCourseCutMaxima {
+  c1: number;
+  c2: number;
+  c3: number;
 }
 
 export interface ScheduleSlot {
   day: "Lunes" | "Martes" | "Miércoles" | "Jueves" | "Viernes" | "Sábado";
-  startHour: number; // 7 to 20
-  endHour: number; // 8 to 21
+  startHour: number; // 6 to 21
+  endHour: number; // 7 to 22
   room?: string;
 }
 
@@ -23,22 +30,25 @@ export interface ProgressData {
   enrolled: Set<string>;
   grades: Record<string, number[]>;
   currentSemesterGrades: Record<string, SemesterCourseGrades>;
+  currentSemesterCutMaxima: Record<string, SemesterCourseCutMaxima>;
   schedules: Record<string, ScheduleSlot[]>;
 }
 
 export interface ProgressExportPayload {
-  version: 3;
+  version: 4;
   careerId: CareerId;
   exportedAt: string;
   approved: string[];
   enrolled: string[];
   grades: Record<string, number[]>;
   currentSemesterGrades?: Record<string, SemesterCourseGrades>;
+  currentSemesterCutMaxima?: Record<string, SemesterCourseCutMaxima>;
   schedules?: Record<string, ScheduleSlot[]>;
 }
 
 const storageKeys = (prefix: string) => ({
-  progress: `${prefix}:avance:v3`,
+  progress: `${prefix}:avance:v4`,
+  progressV3: `${prefix}:avance:v3`,
   progressV2: `${prefix}:avance:v2`,
   progressV1: `${prefix}:avance:v1`,
   approved: `${prefix}:aprobadas:v1`,
@@ -50,6 +60,7 @@ const emptyProgress = (): ProgressData => ({
   enrolled: new Set(),
   grades: {},
   currentSemesterGrades: {},
+  currentSemesterCutMaxima: {},
   schedules: {},
 });
 
@@ -60,6 +71,23 @@ function parse(raw: string | null): unknown {
 
 function validGrade(value: unknown, max = MAX_GRADE): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
+}
+
+function validCutMaxima(value: unknown): value is SemesterCourseCutMaxima {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const maxima = value as Partial<SemesterCourseCutMaxima>;
+  return (
+    typeof maxima.c1 === "number" &&
+    typeof maxima.c2 === "number" &&
+    typeof maxima.c3 === "number" &&
+    Number.isFinite(maxima.c1) &&
+    Number.isFinite(maxima.c2) &&
+    Number.isFinite(maxima.c3) &&
+    maxima.c1 > 0 &&
+    maxima.c2 > 0 &&
+    maxima.c3 > 0 &&
+    Math.abs(maxima.c1 + maxima.c2 + maxima.c3 - MAX_GRADE) < 0.001
+  );
 }
 
 function normalizeGrades(raw: unknown, plan: CareerPlan, max: number): Record<string, number[]> {
@@ -76,8 +104,10 @@ function normalize(
   enrolled: unknown,
   grades: unknown,
   currentSemesterGrades: unknown,
+  currentSemesterCutMaxima: unknown,
   schedules: unknown,
-  plan: CareerPlan
+  plan: CareerPlan,
+  migrateWeightedCuts = false
 ): ProgressData {
   const approvedSet = new Set(Array.isArray(approved) ? approved.filter((id) => typeof id === "string" && plan.courseById.has(id)) : []);
   const enrolledSet = new Set(
@@ -91,11 +121,21 @@ function normalize(
     for (const [id, val] of Object.entries(currentSemesterGrades)) {
       if (plan.courseById.has(id) && val && typeof val === "object") {
         const v = val as SemesterCourseGrades;
+        const factors = migrateWeightedCuts ? { c1: 0.3, c2: 0.3, c3: 0.4 } : { c1: 1, c2: 1, c3: 1 };
         normalizedCurrentGrades[id] = {
-          c1: validGrade(v.c1) ? v.c1 : undefined,
-          c2: validGrade(v.c2) ? v.c2 : undefined,
-          c3: validGrade(v.c3) ? v.c3 : undefined,
+          c1: validGrade(v.c1) ? v.c1 * factors.c1 : undefined,
+          c2: validGrade(v.c2) ? v.c2 * factors.c2 : undefined,
+          c3: validGrade(v.c3) ? v.c3 * factors.c3 : undefined,
         };
+      }
+    }
+  }
+
+  const normalizedCutMaxima: Record<string, SemesterCourseCutMaxima> = {};
+  if (currentSemesterCutMaxima && typeof currentSemesterCutMaxima === "object" && !Array.isArray(currentSemesterCutMaxima)) {
+    for (const [id, value] of Object.entries(currentSemesterCutMaxima)) {
+      if (plan.courseById.has(id) && validCutMaxima(value)) {
+        normalizedCutMaxima[id] = value;
       }
     }
   }
@@ -110,7 +150,13 @@ function normalize(
             typeof s === "object" &&
             typeof s.day === "string" &&
             typeof s.startHour === "number" &&
-            typeof s.endHour === "number"
+            Number.isInteger(s.startHour) &&
+            s.startHour >= 6 &&
+            s.startHour <= 21 &&
+            typeof s.endHour === "number" &&
+            Number.isInteger(s.endHour) &&
+            s.endHour > s.startHour &&
+            s.endHour <= 22
         );
       }
     }
@@ -121,6 +167,7 @@ function normalize(
     enrolled: enrolledSet,
     grades: normalizeGrades(grades, plan, MAX_GRADE),
     currentSemesterGrades: normalizedCurrentGrades,
+    currentSemesterCutMaxima: normalizedCutMaxima,
     schedules: normalizedSchedules,
   };
 }
@@ -128,7 +175,21 @@ function normalize(
 function readProgress(plan: CareerPlan): ProgressData | null {
   const keys = storageKeys(plan.storagePrefix);
   try {
-    const rawV3 = window.localStorage.getItem(keys.progress);
+    const rawV4 = window.localStorage.getItem(keys.progress);
+    if (rawV4 !== null) {
+      const value = parse(rawV4) as Partial<ProgressData> | null;
+      return normalize(
+        value?.approved,
+        value?.enrolled,
+        value?.grades,
+        value?.currentSemesterGrades,
+        value?.currentSemesterCutMaxima,
+        value?.schedules,
+        plan
+      );
+    }
+
+    const rawV3 = window.localStorage.getItem(keys.progressV3);
     if (rawV3 !== null) {
       const value = parse(rawV3) as Partial<ProgressData> | null;
       return normalize(
@@ -136,27 +197,30 @@ function readProgress(plan: CareerPlan): ProgressData | null {
         value?.enrolled,
         value?.grades,
         value?.currentSemesterGrades,
+        undefined,
         value?.schedules,
-        plan
+        plan,
+        true
       );
     }
 
     const rawV2 = window.localStorage.getItem(keys.progressV2);
     if (rawV2 !== null) {
       const value = parse(rawV2) as Partial<ProgressData> | null;
-      return normalize(value?.approved, value?.enrolled, value?.grades, undefined, undefined, plan);
+      return normalize(value?.approved, value?.enrolled, value?.grades, undefined, undefined, undefined, plan);
     }
 
     const rawV1 = window.localStorage.getItem(keys.progressV1);
     if (rawV1 !== null) {
       const value = parse(rawV1) as Partial<ProgressData> | null;
-      return normalize(value?.approved, undefined, value?.grades, undefined, undefined, plan);
+      return normalize(value?.approved, undefined, value?.grades, undefined, undefined, undefined, plan);
     }
 
     return normalize(
       parse(window.localStorage.getItem(keys.approved)),
       undefined,
       parse(window.localStorage.getItem(keys.grades)),
+      undefined,
       undefined,
       undefined,
       plan
@@ -179,6 +243,7 @@ function saveProgress(plan: CareerPlan, data: ProgressData): boolean {
       })
     );
     // Cleanup previous versions
+    storage.removeItem(keys.progressV3);
     storage.removeItem(keys.progressV2);
     storage.removeItem(keys.progressV1);
     storage.removeItem(keys.approved);
@@ -302,6 +367,8 @@ export function useProgress(careerId: CareerId) {
     if (!plan.courseById.has(id)) return;
     if (grade !== undefined && !validGrade(grade)) return;
     update((previous) => {
+      const maxima = previous.currentSemesterCutMaxima[id] ?? DEFAULT_CUT_MAXIMA;
+      if (grade !== undefined && grade > maxima[corte]) return previous;
       const currentSemesterGrades = { ...previous.currentSemesterGrades };
       const current = { ...(currentSemesterGrades[id] ?? {}) };
       if (grade === undefined) {
@@ -317,6 +384,70 @@ export function useProgress(careerId: CareerId) {
       }
       return { ...previous, currentSemesterGrades };
     });
+  };
+
+  const setCorteMaxima = (id: string, maxima: SemesterCourseCutMaxima) => {
+    if (!plan.courseById.has(id) || !validCutMaxima(maxima)) return;
+    update((previous) => {
+      const grades = previous.currentSemesterGrades[id] ?? {};
+      if (
+        (grades.c1 !== undefined && grades.c1 > maxima.c1) ||
+        (grades.c2 !== undefined && grades.c2 > maxima.c2) ||
+        (grades.c3 !== undefined && grades.c3 > maxima.c3)
+      ) {
+        return previous;
+      }
+      const currentSemesterCutMaxima = { ...previous.currentSemesterCutMaxima, [id]: maxima };
+      return { ...previous, currentSemesterCutMaxima };
+    });
+  };
+
+  const finishSemester = (): boolean => {
+    let finished = false;
+    update((previous) => {
+      const courseIds = [...previous.enrolled];
+      if (courseIds.length === 0) return previous;
+
+      const ready = courseIds.every((id) => {
+        const cuts = previous.currentSemesterGrades[id];
+        return (
+          cuts?.c1 !== undefined &&
+          cuts.c2 !== undefined &&
+          cuts.c3 !== undefined &&
+          (previous.grades[id]?.length ?? 0) < MAX_ATTEMPTS
+        );
+      });
+      if (!ready) return previous;
+
+      const approved = new Set(previous.approved);
+      const grades = { ...previous.grades };
+      const currentSemesterGrades = { ...previous.currentSemesterGrades };
+      const currentSemesterCutMaxima = { ...previous.currentSemesterCutMaxima };
+      const schedules = { ...previous.schedules };
+
+      for (const id of courseIds) {
+        const cuts = previous.currentSemesterGrades[id]!;
+        const finalGrade = cuts.c1! + cuts.c2! + cuts.c3!;
+        grades[id] = [...(grades[id] ?? []), finalGrade];
+        if (finalGrade >= PASSING) approved.add(id);
+        else approved.delete(id);
+        delete currentSemesterGrades[id];
+        delete currentSemesterCutMaxima[id];
+        delete schedules[id];
+      }
+
+      finished = true;
+      return {
+        ...previous,
+        approved,
+        enrolled: new Set(),
+        grades,
+        currentSemesterGrades,
+        currentSemesterCutMaxima,
+        schedules,
+      };
+    });
+    return finished;
   };
 
   // Schedule slot management
@@ -338,7 +469,9 @@ export function useProgress(careerId: CareerId) {
     enrolled?: string[];
     grades?: Record<string, number[]>;
     currentSemesterGrades?: Record<string, SemesterCourseGrades>;
+    currentSemesterCutMaxima?: Record<string, SemesterCourseCutMaxima>;
     schedules?: Record<string, ScheduleSlot[]>;
+    version?: number;
   }) => {
     update(() =>
       normalize(
@@ -346,20 +479,23 @@ export function useProgress(careerId: CareerId) {
         imported.enrolled,
         imported.grades,
         imported.currentSemesterGrades,
+        imported.currentSemesterCutMaxima,
         imported.schedules,
-        plan
+        plan,
+        imported.version !== undefined && imported.version < 4
       )
     );
   };
 
   const getExportData = (): ProgressExportPayload => ({
-    version: 3,
+    version: 4,
     careerId,
     exportedAt: new Date().toISOString(),
     approved: [...data.approved],
     enrolled: [...data.enrolled],
     grades: data.grades,
     currentSemesterGrades: data.currentSemesterGrades,
+    currentSemesterCutMaxima: data.currentSemesterCutMaxima,
     schedules: data.schedules,
   });
 
@@ -371,6 +507,8 @@ export function useProgress(careerId: CareerId) {
     setMany,
     setAttempt,
     setCorteGrade,
+    setCorteMaxima,
+    finishSemester,
     setScheduleSlots,
     reset: () => update(emptyProgress),
     importData,
