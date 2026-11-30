@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import PlanNotice from "@/components/PlanNotice";
 import ProgressReset from "@/components/ProgressReset";
+import CourseSearchModal from "@/components/CourseSearchModal";
+import ExportImportModal from "@/components/ExportImportModal";
 import {
+  COURSE_AREAS,
   getCareerPlan,
   INK,
   yearColor,
   type CareerId,
+  type CourseArea,
 } from "@/data/curriculum";
 import { useProgress } from "@/lib/progress";
 
@@ -123,9 +127,37 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
   const [svgW, setSvgW] = useState(0);
   const [svgH, setSvgH] = useState(0);
   const [hovered, setHovered] = useState<string | null>(null);
-  const { approved, grades, saveError, toggle, setMany, reset } = useProgress(careerId);
+  const [activeAreaFilter, setActiveAreaFilter] = useState<CourseArea | "all">("all");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isExportImportOpen, setIsExportImportOpen] = useState(false);
+
+  const {
+    approved,
+    enrolled,
+    grades,
+    saveError,
+    toggle,
+    toggleEnrolled,
+    setMany,
+    reset,
+    importData,
+    getExportData,
+  } = useProgress(careerId);
+
+  // Keyboard shortcut Ctrl+K / Cmd+K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const approvedCredits = creditsOf(approved);
+  const enrolledCredits = creditsOf(enrolled);
   const percent = totalCredits ? Math.round((approvedCredits / totalCredits) * 100) : 0;
   const available = allCourses.filter((c) => !approved.has(c.id) && isCourseUnlocked(c.id, approved));
   const completeSemesters = semesters.filter((s) => s.courses.every((c) => approved.has(c.id)));
@@ -170,6 +202,15 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
     ? new Set([hovered, ...prereqsOf(hovered), ...unlocksOf(hovered)])
     : null;
 
+  const scrollToCourse = (courseId: string) => {
+    setHovered(courseId);
+    const el = cardRefs.current[courseId];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      el.focus();
+    }
+  };
+
   const yearGroups = Array.from(new Set(semesters.map((semester) => semester.year))).map((year) => ({
     year,
     semesters: semesters.filter((s) => s.year === year),
@@ -182,34 +223,87 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
         view="malla"
         title="Plan de estudios"
         note={`${plan.name} · ${semesters.length} semestres`}
+        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenExportImport={() => setIsExportImportOpen(true)}
       />
 
       <PlanNotice plan={plan} saveError={saveError} />
 
-      <section aria-label="Resumen del avance" className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[#dce5e9] bg-slate-50 px-4 py-3 sm:px-6">
+      {/* Area filters bar */}
+      <section aria-label="Filtro por área de formación" className="border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
+        <div className="flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar">
+          <span className="shrink-0 text-slate-500 font-semibold mr-1">Áreas:</span>
+          <button
+            type="button"
+            onClick={() => setActiveAreaFilter("all")}
+            className={`shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors ${
+              activeAreaFilter === "all"
+                ? "bg-slate-800 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Todas ({allCourses.length})
+          </button>
+          {Object.values(COURSE_AREAS).map((area) => {
+            const count = allCourses.filter((c) => c.area === area.id).length;
+            const active = activeAreaFilter === area.id;
+            return (
+              <button
+                key={area.id}
+                type="button"
+                onClick={() => setActiveAreaFilter(active ? "all" : area.id)}
+                className="shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors border"
+                style={{
+                  background: active ? area.badgeText : area.badgeBg,
+                  color: active ? "#fff" : area.badgeText,
+                  borderColor: area.cardBorder,
+                }}
+              >
+                {area.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Progress summary bar */}
+      <section aria-label="Resumen del avance" className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[#dce5e9] bg-slate-50 px-4 py-2.5 sm:px-6">
         <div className="flex w-full items-center gap-3 sm:w-auto sm:min-w-44">
           <span className="text-2xl font-bold tabular-nums leading-none text-[#1a4c5e]">{percent}%</span>
           <div className="flex-1">
-            <div className="mb-1 text-sm text-slate-600">{approvedCredits} / {totalCredits} créditos</div>
+            <div className="mb-1 text-xs text-slate-600">{approvedCredits} / {totalCredits} créditos aprobados</div>
             <Meter value={approvedCredits} total={totalCredits} color={GREEN} />
           </div>
         </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
+
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
           <li><strong>{approved.size}/{allCourses.length}</strong> aprobadas</li>
+          <li><strong>{enrolled.size}</strong> en curso ({enrolledCredits} cr.)</li>
           <li><strong>{available.length}</strong> disponibles</li>
           <li><strong>{completeSemesters.length}/{semesters.length}</strong> semestres completos</li>
         </ul>
+
         {irregular.length > 0 && (
-          <p className="rounded bg-amber-50 px-2 py-1 text-sm text-amber-900">
+          <p className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-900 font-semibold border border-amber-200">
             {irregular.length} con requisitos pendientes
           </p>
         )}
-        {(approved.size > 0 || Object.keys(grades).length > 0) && (
-          <div className="sm:ml-auto"><ProgressReset reset={reset} career={plan.shortName} /></div>
-        )}
-        <p className="w-full text-xs text-slate-500 lg:hidden">
-          Desliza en cualquier dirección para recorrer la malla. Toca una materia para marcarla y mantener visibles sus conexiones.
-        </p>
+
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <button
+            type="button"
+            onClick={() => setIsExportImportOpen(true)}
+            className="text-xs font-semibold text-[#1a4c5e] underline hover:text-[#143c4a]"
+          >
+            Exportar / Importar
+          </button>
+          {(approved.size > 0 || enrolled.size > 0 || Object.keys(grades).length > 0) && (
+            <>
+              <span className="text-slate-300">·</span>
+              <ProgressReset reset={reset} career={plan.shortName} />
+            </>
+          )}
+        </div>
       </section>
 
       <div
@@ -307,17 +401,22 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
                     const isDim = highlighted && !isActive;
 
                     const isDone = approved.has(course.id);
+                    const isEnrolled = enrolled.has(course.id);
                     const missing = missingPrereqs(course.id);
                     const creditsNeeded = creditsMissingFor(course.id, approved);
                     const isLocked = !isDone && (missing.length > 0 || creditsNeeded > 0);
                     const isAvailable = !isDone && !isLocked;
 
-                    let borderColor = "#ccc";
-                    let bg = "#fff";
+                    const matchesArea = activeAreaFilter === "all" || course.area === activeAreaFilter;
+                    const areaInfo = course.area ? COURSE_AREAS[course.area] : null;
+
+                    let borderColor = areaInfo ? areaInfo.cardBorder : "#ccc";
+                    let bg = areaInfo ? areaInfo.cardBg : "#fff";
                     let shadow = "none";
 
                     if (isDone) { borderColor = GREEN; bg = "#f0fff4"; }
-                    else if (isAvailable) { borderColor = "#4a9ebe"; bg = "#f0f9ff"; }
+                    else if (isEnrolled) { borderColor = "#0284c7"; bg = "#f0f9ff"; shadow = "0 0 0 1px #0284c7"; }
+                    else if (isAvailable) { borderColor = "#4a9ebe"; }
 
                     if (isHov) { borderColor = ARROW_COLOR; bg = "#f3e8ff"; shadow = `0 0 0 2px ${ARROW_COLOR}40`; }
                     else if (isPrereq) { borderColor = "#c0392b"; bg = "#fff5f5"; shadow = "0 0 0 1.5px #c0392b50"; }
@@ -329,57 +428,93 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
                     ].filter(Boolean).join(" · ");
 
                     return (
-                      <button
+                      <div
                         key={course.id}
-                        type="button"
-                        aria-pressed={isDone}
-                        aria-label={`${course.name}, ${course.credits} créditos${isLocked ? `. ${lockReasons}` : ""}`}
-                        ref={(el) => { cardRefs.current[course.id] = el; }}
-                        onMouseEnter={() => setHovered(course.id)}
-                        onMouseLeave={() => setHovered(null)}
-                        onFocus={() => setHovered(course.id)}
-                        onBlur={() => setHovered(null)}
-                        aria-disabled={isLocked}
-                        onClick={() => { if (!isLocked) toggle(course.id); }}
-                        className={`min-h-11 select-none text-center ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
-                        title={isLocked ? lockReasons : isDone ? "Haz clic para desmarcar" : "Haz clic para marcar como aprobada"}
+                        className="relative"
                         style={{
-                          width: CARD_W - 8,
-                          background: bg,
-                          border: `1.5px solid ${borderColor}`,
-                          borderRadius: 4,
-                          padding: "7px 10px 7px",
-                          filter: isDim ? "grayscale(60%) opacity(0.3)" : isLocked && !highlighted ? "opacity(0.65)" : "none",
-                          boxShadow: shadow,
-                          transition: "all 0.15s",
-                          position: "relative",
-                          zIndex: 1,
+                          opacity: !matchesArea ? 0.2 : 1,
+                          transition: "opacity 0.2s",
                         }}
                       >
-                        {isDone && (
-                          <span className="absolute top-1 right-1.5 flex items-center justify-center rounded-sm"
-                            style={{ width: 13, height: 13, background: GREEN }}>
-                            <CheckIcon color="#fff" />
+                        <button
+                          type="button"
+                          aria-pressed={isDone}
+                          aria-label={`${course.name}, ${course.credits} créditos${isLocked ? `. ${lockReasons}` : ""}`}
+                          ref={(el) => { cardRefs.current[course.id] = el; }}
+                          onMouseEnter={() => setHovered(course.id)}
+                          onMouseLeave={() => setHovered(null)}
+                          onFocus={() => setHovered(course.id)}
+                          onBlur={() => setHovered(null)}
+                          aria-disabled={isLocked}
+                          onClick={() => { if (!isLocked) toggle(course.id); }}
+                          className={`min-h-11 select-none text-center ${isLocked ? "cursor-not-allowed" : "cursor-pointer"}`}
+                          title={isLocked ? lockReasons : isDone ? "Clic: desmarcar aprobación" : "Clic: marcar aprobada"}
+                          style={{
+                            width: CARD_W - 8,
+                            background: bg,
+                            border: `1.5px solid ${borderColor}`,
+                            borderRadius: 6,
+                            padding: "7px 10px 7px",
+                            filter: isDim ? "grayscale(60%) opacity(0.3)" : isLocked && !highlighted ? "opacity(0.65)" : "none",
+                            boxShadow: shadow,
+                            transition: "all 0.15s",
+                            position: "relative",
+                            zIndex: 1,
+                          }}
+                        >
+                          {isDone && (
+                            <span className="absolute top-1 right-1.5 flex items-center justify-center rounded-sm"
+                              style={{ width: 13, height: 13, background: GREEN }}>
+                              <CheckIcon color="#fff" />
+                            </span>
+                          )}
+                          {isEnrolled && !isDone && (
+                            <span
+                              className="absolute top-1 right-1.5 rounded-full px-1 text-[8px] font-bold text-white bg-sky-600"
+                              title="Asignatura matriculada / en curso"
+                            >
+                              CURSO
+                            </span>
+                          )}
+                          {isAvailable && !isDone && !isEnrolled && (
+                            <span className="absolute top-1 right-1.5 rounded-full"
+                              style={{ width: 6, height: 6, background: "#4a9ebe" }} />
+                          )}
+
+                          <span className="block text-xs leading-snug pr-1" style={{ color: isLocked && !isDone ? "#888" : "#111", fontWeight: isDone ? 600 : 400 }}>
+                            {course.name}
                           </span>
-                        )}
-                        {isAvailable && !isDone && (
-                          <span className="absolute top-1 right-1.5 rounded-full"
-                            style={{ width: 6, height: 6, background: "#4a9ebe" }} />
-                        )}
-                        <span className="block text-xs leading-snug pr-1" style={{ color: isLocked && !isDone ? "#888" : "#111", fontWeight: isDone ? 600 : 400 }}>
-                          {course.name}
-                        </span>
-                        <span className="mt-0.5 block text-xs font-bold" style={{ color: isLocked && !isDone ? "#aaa" : "#111" }}>
-                          ({course.credits})
-                        </span>
-                        {isLocked && !isDone && (
-                          <span className="mt-0.5 block text-[10px]" style={{ color: "#bbb" }}>
-                            {missing.length > 0 && `${missing.length} previa${missing.length > 1 ? "s" : ""}`}
-                            {missing.length > 0 && creditsNeeded > 0 && " · "}
-                            {creditsNeeded > 0 && `${creditsNeeded} cr.`}
+                          <span className="mt-0.5 block text-xs font-bold" style={{ color: isLocked && !isDone ? "#aaa" : "#111" }}>
+                            ({course.credits})
                           </span>
+                          {isLocked && !isDone && (
+                            <span className="mt-0.5 block text-[10px]" style={{ color: "#bbb" }}>
+                              {missing.length > 0 && `${missing.length} previa${missing.length > 1 ? "s" : ""}`}
+                              {missing.length > 0 && creditsNeeded > 0 && " · "}
+                              {creditsNeeded > 0 && `${creditsNeeded} cr.`}
+                            </span>
+                          )}
+                        </button>
+
+                        {/* Quick action to toggle 'en curso' when available or unlocked */}
+                        {!isDone && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleEnrolled(course.id);
+                            }}
+                            className={`absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-10 rounded-full px-2 py-0.5 text-[9px] font-bold shadow-xs transition-colors ${
+                              isEnrolled
+                                ? "bg-sky-600 text-white hover:bg-sky-700"
+                                : "bg-white text-slate-600 border border-slate-300 hover:bg-slate-100"
+                            }`}
+                            title={isEnrolled ? "Quitar de matriculadas" : "Marcar como cursando este semestre"}
+                          >
+                            {isEnrolled ? "✓ En curso" : "+ Cursando"}
+                          </button>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -392,6 +527,10 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-3 h-3 rounded-sm" style={{ background: GREEN }} />
               <span className="text-[10.5px] text-gray-500">Aprobada</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded-sm bg-sky-600 text-white text-[8px] font-bold text-center leading-3">C</span>
+              <span className="text-[10.5px] text-gray-500">En curso</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-3 h-3 rounded-full" style={{ background: "#4a9ebe" }} />
@@ -417,11 +556,28 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
               </div>
             ))}
             <span className="text-[10px] text-gray-400 ml-auto italic">
-              Enfoca una materia para ver conexiones · Selecciónala para marcarla como aprobada
+              Ctrl+K: Buscar · Clic tarjeta: Aprobar · Botón "+ Cursando": Matricular
             </span>
           </div>
         </div>
       </div>
+
+      <CourseSearchModal
+        plan={plan}
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectCourse={scrollToCourse}
+        approved={approved}
+        enrolled={enrolled}
+      />
+
+      <ExportImportModal
+        plan={plan}
+        isOpen={isExportImportOpen}
+        onClose={() => setIsExportImportOpen(false)}
+        getExportData={getExportData}
+        onImport={importData}
+      />
     </main>
   );
 }
