@@ -181,6 +181,8 @@ export function useProgress(careerId: CareerId) {
       if (enrolled.has(id)) {
         enrolled.delete(id);
       } else {
+        // Only allow enrolling if all prerequisites and credit locks are satisfied
+        if (!plan.isCourseUnlocked(id, previous.approved)) return previous;
         enrolled.add(id);
       }
       return { ...previous, enrolled };

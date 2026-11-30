@@ -1,5 +1,5 @@
-import { CAREER_LIST, INK, isCareerId, type CareerId } from "@/data/curriculum";
-import { careerRoute, Link, navigate } from "@/lib/router";
+import { INK, type CareerId } from "@/data/curriculum";
+import { careerRoute, Link } from "@/lib/router";
 
 const views = [
   { id: "malla", label: "Malla" },
@@ -11,6 +11,7 @@ interface SiteHeaderProps {
   view: typeof views[number]["id"];
   title: string;
   note: string;
+  referenceUrl?: string;
   onOpenSearch?: () => void;
   onOpenExportImport?: () => void;
 }
@@ -20,26 +21,67 @@ export default function SiteHeader({
   view,
   title,
   note,
+  referenceUrl,
   onOpenSearch,
   onOpenExportImport,
 }: SiteHeaderProps) {
   return (
-    <header className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 text-white sm:px-6" style={{ background: INK }}>
-      <div className="min-w-0">
-        <Link to="/" className="inline-flex min-h-8 items-center text-sm font-semibold text-white/85 hover:underline">
-          Malla interactiva Unimagdalena
+    <header
+      className="flex flex-none items-center justify-between gap-3 px-4 py-2.5 text-white sm:px-6"
+      style={{ background: INK }}
+    >
+      {/* Lado izquierdo: Botón Inicio (casa) + Título y carrera */}
+      <div className="flex items-center gap-3 min-w-0">
+        <Link
+          to="/"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/90 hover:bg-white/20 transition-colors"
+          title="Volver a la página principal"
+          aria-label="Página principal"
+        >
+          <svg className="size-4.5" viewBox="0 0 20 20" fill="currentColor">
+            <path
+              fillRule="evenodd"
+              d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
+              clipRule="evenodd"
+            />
+          </svg>
         </Link>
-        <h1 className="text-xl font-bold leading-tight">{title}</h1>
-        <p className="mt-1 text-sm text-white/80">{note}</p>
+
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base sm:text-lg font-bold leading-tight truncate">{title}</h1>
+            {referenceUrl && (
+              <a
+                href={referenceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-white/60 hover:text-white transition-colors"
+                title="Consultar programa oficial en la Universidad del Magdalena"
+                aria-label="Programa oficial de la Universidad del Magdalena"
+              >
+                <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
+                  <path
+                    fillRule="evenodd"
+                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </a>
+            )}
+          </div>
+          <p className="text-xs text-white/70 truncate">{note}</p>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Lado derecho: Acciones minimalistas (Buscar icon, Respaldo icon) + Tabs Malla/Avance */}
+      <div className="flex items-center gap-1.5 shrink-0">
         {onOpenSearch && (
           <button
             type="button"
             onClick={onOpenSearch}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
-            title="Buscar materias (Ctrl+K o Cmd+K)"
+            className="flex h-8 items-center gap-1.5 rounded-md bg-white/10 px-2.5 text-xs text-white/90 hover:bg-white/20 transition-colors"
+            title="Buscar asignaturas (Ctrl+K)"
+            aria-label="Buscar asignaturas"
           >
             <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -48,8 +90,8 @@ export default function SiteHeader({
                 clipRule="evenodd"
               />
             </svg>
-            <span>Buscar</span>
-            <kbd className="hidden rounded bg-black/25 px-1 py-0.5 text-[10px] font-mono sm:inline-block">
+            <span className="hidden sm:inline">Buscar</span>
+            <kbd className="hidden rounded bg-black/25 px-1 py-0.2 text-[9px] font-mono text-white/80 md:inline-block">
               Ctrl+K
             </kbd>
           </button>
@@ -59,8 +101,9 @@ export default function SiteHeader({
           <button
             type="button"
             onClick={onOpenExportImport}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors"
+            className="flex h-8 items-center gap-1.5 rounded-md bg-white/10 px-2 text-xs text-white/90 hover:bg-white/20 transition-colors"
             title="Exportar o importar avance"
+            aria-label="Exportar o importar avance"
           >
             <svg className="size-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z" />
@@ -70,35 +113,21 @@ export default function SiteHeader({
           </button>
         )}
 
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-          <label className="min-w-0 flex-1 sm:flex-none">
-            <span className="sr-only">Cambiar carrera</span>
-            <select
-              value={careerId}
-              onChange={(event) => {
-                const id = event.target.value;
-                if (isCareerId(id)) navigate(careerRoute(id, view));
-              }}
-              className="app-select w-full min-h-10 max-w-full rounded-md border border-white/35 bg-[#174354] pl-2 pr-7 text-xs sm:text-sm text-white"
+        {/* Tabs Malla / Avance */}
+        <nav aria-label="Secciones" className="flex shrink-0 gap-1 ml-1">
+          {views.map((tab) => (
+            <Link
+              key={tab.id}
+              to={careerRoute(careerId, tab.id)}
+              aria-current={view === tab.id ? "page" : undefined}
+              className={`inline-flex h-8 items-center rounded-md px-2.5 text-xs font-bold transition-colors ${
+                view === tab.id ? "bg-white text-[#1a4c5e]" : "text-white/80 hover:bg-white/10"
+              }`}
             >
-              {CAREER_LIST.map((career) => (
-                <option key={career.id} value={career.id}>{career.shortName}</option>
-              ))}
-            </select>
-          </label>
-          <nav aria-label="Secciones de la carrera" className="flex shrink-0 gap-1">
-            {views.map((tab) => (
-              <Link
-                key={tab.id}
-                to={careerRoute(careerId, tab.id)}
-                aria-current={view === tab.id ? "page" : undefined}
-                className={`inline-flex min-h-10 items-center rounded-md px-2.5 text-xs sm:text-sm font-bold sm:px-3 ${view === tab.id ? "bg-white text-[#1a4c5e]" : "text-white hover:bg-white/10"}`}
-              >
-                {tab.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </header>
   );

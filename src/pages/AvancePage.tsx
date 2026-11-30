@@ -211,52 +211,61 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
       <SiteHeader
         careerId={careerId}
         view="avance"
-        title="Seguimiento de avance"
+        title={plan.shortName}
         note={`${plan.name} · avance en este navegador`}
+        referenceUrl={plan.referenceUrl}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenExportImport={() => setIsExportImportOpen(true)}
       />
 
-      <PlanNotice plan={plan} saveError={saveError} />
-
-      {/* Area filter tabs */}
-      <section aria-label="Filtro por área de formación" className="border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
-        <div className="mx-auto max-w-6xl flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar">
-          <span className="shrink-0 text-slate-500 font-semibold mr-1">Áreas:</span>
-          <button
-            type="button"
-            onClick={() => setActiveAreaFilter("all")}
-            className={`shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors ${
-              activeAreaFilter === "all"
-                ? "bg-slate-800 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            Todas ({allCourses.length})
-          </button>
-          {Object.values(COURSE_AREAS).map((area) => {
-            const count = allCourses.filter((c) => c.area === area.id).length;
-            const active = activeAreaFilter === area.id;
-            return (
-              <button
-                key={area.id}
-                type="button"
-                onClick={() => setActiveAreaFilter(active ? "all" : area.id)}
-                className="shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors border"
-                style={{
-                  background: active ? area.badgeText : area.badgeBg,
-                  color: active ? "#fff" : area.badgeText,
-                  borderColor: area.cardBorder,
-                }}
-              >
-                {area.label} ({count})
-              </button>
-            );
-          })}
+      {saveError && (
+        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-800 sm:px-6">
+          El navegador no pudo guardar los cambios en el almacenamiento local.
         </div>
-      </section>
+      )}
 
-      <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+        {/* Single clean bar for area selection + export/import */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 pb-3">
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <span className="font-semibold">Filtrar por área:</span>
+            <select
+              value={activeAreaFilter}
+              onChange={(e) => setActiveAreaFilter(e.target.value as CourseArea | "all")}
+              className="app-select rounded-md border border-slate-300 bg-white py-1 pl-2 pr-6 text-xs text-slate-700 outline-none hover:border-slate-400"
+            >
+              <option value="all">Todas las áreas ({allCourses.length})</option>
+              {Object.values(COURSE_AREAS).map((area) => {
+                const count = allCourses.filter((c) => c.area === area.id).length;
+                return (
+                  <option key={area.id} value={area.id}>
+                    {area.label} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          <div className="flex items-center gap-3 text-xs">
+            <span className="text-slate-500">
+              Aprobación: <strong>{PASSING}</strong>/{MAX_GRADE} pts
+            </span>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => setIsExportImportOpen(true)}
+              className="font-semibold text-[#1a4c5e] underline hover:text-[#143c4a]"
+            >
+              Exportar / Importar
+            </button>
+            {hasData && (
+              <>
+                <span className="text-slate-300">·</span>
+                <ProgressReset reset={reset} career={plan.shortName} />
+              </>
+            )}
+          </div>
+        </div>
 
         {/* Progreso principal */}
         <section className="mb-6">
@@ -366,21 +375,9 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
           </section>
         )}
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-slate-200 py-2.5 text-sm text-slate-700">
-          <p className="text-xs sm:text-sm">
-            Notas de 0 a {MAX_GRADE} · Aprobación desde {PASSING} pts.{" "}
-            <a href="https://www.unimagdalena.edu.co/Content/Public/Docs/reglamento_estudiantil.pdf" target="_blank" rel="noreferrer" className="font-semibold text-[#1a4c5e] underline">Reglamento estudiantil</a>
-          </p>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsExportImportOpen(true)}
-              className="text-xs font-semibold text-[#1a4c5e] underline hover:text-[#143c4a]"
-            >
-              Exportar / Importar
-            </button>
-            {hasData && <ProgressReset reset={reset} career={plan.shortName} />}
-          </div>
+        <div className="mb-4 text-xs text-slate-500">
+          Escala de notas: 0 a {MAX_GRADE} pts · Aprobación desde {PASSING} pts.{" "}
+          <a href="https://www.unimagdalena.edu.co/Content/Public/Docs/reglamento_estudiantil.pdf" target="_blank" rel="noreferrer" className="font-semibold text-[#1a4c5e] underline">Reglamento estudiantil Unimagdalena</a>
         </div>
 
         {/* Semestres con notas */}
@@ -461,8 +458,8 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
                             </button>
 
                             <div className="flex items-center gap-1.5 shrink-0">
-                              {/* Toggle enrolled button */}
-                              {!isDone && (
+                              {/* Toggle enrolled button only when available or already enrolled */}
+                              {!isDone && (!isLocked || isEnrolled) && (
                                 <button
                                   type="button"
                                   onClick={() => toggleEnrolled(course.id)}

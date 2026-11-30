@@ -221,82 +221,75 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
       <SiteHeader
         careerId={careerId}
         view="malla"
-        title="Plan de estudios"
+        title={plan.shortName}
         note={`${plan.name} · ${semesters.length} semestres`}
+        referenceUrl={plan.referenceUrl}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenExportImport={() => setIsExportImportOpen(true)}
       />
 
-      <PlanNotice plan={plan} saveError={saveError} />
-
-      {/* Area filters bar */}
-      <section aria-label="Filtro por área de formación" className="border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar">
-          <span className="shrink-0 text-slate-500 font-semibold mr-1">Áreas:</span>
-          <button
-            type="button"
-            onClick={() => setActiveAreaFilter("all")}
-            className={`shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors ${
-              activeAreaFilter === "all"
-                ? "bg-slate-800 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            Todas ({allCourses.length})
-          </button>
-          {Object.values(COURSE_AREAS).map((area) => {
-            const count = allCourses.filter((c) => c.area === area.id).length;
-            const active = activeAreaFilter === area.id;
-            return (
-              <button
-                key={area.id}
-                type="button"
-                onClick={() => setActiveAreaFilter(active ? "all" : area.id)}
-                className="shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors border"
-                style={{
-                  background: active ? area.badgeText : area.badgeBg,
-                  color: active ? "#fff" : area.badgeText,
-                  borderColor: area.cardBorder,
-                }}
-              >
-                {area.label} ({count})
-              </button>
-            );
-          })}
+      {saveError && (
+        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-800 sm:px-6">
+          El navegador no pudo guardar los cambios en el almacenamiento local.
         </div>
-      </section>
+      )}
 
-      {/* Progress summary bar */}
-      <section aria-label="Resumen del avance" className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[#dce5e9] bg-slate-50 px-4 py-2.5 sm:px-6">
-        <div className="flex w-full items-center gap-3 sm:w-auto sm:min-w-44">
-          <span className="text-2xl font-bold tabular-nums leading-none text-[#1a4c5e]">{percent}%</span>
-          <div className="flex-1">
-            <div className="mb-1 text-xs text-slate-600">{approvedCredits} / {totalCredits} créditos aprobados</div>
-            <Meter value={approvedCredits} total={totalCredits} color={GREEN} />
+      {/* Single compact summary + area filter bar */}
+      <section aria-label="Resumen del avance y filtros" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#dce5e9] bg-slate-50 px-4 py-2 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-bold tabular-nums leading-none text-[#1a4c5e]">{percent}%</span>
+            <div className="w-24 sm:w-32">
+              <Meter value={approvedCredits} total={totalCredits} color={GREEN} />
+            </div>
           </div>
+          <span className="text-xs text-slate-600">
+            <strong>{approvedCredits}</strong>/{totalCredits} cr.
+          </span>
+          <span className="text-slate-300">·</span>
+          <span className="text-xs text-slate-600">
+            <strong>{approved.size}</strong> aprobadas
+          </span>
+          {enrolled.size > 0 && (
+            <>
+              <span className="text-slate-300">·</span>
+              <span className="text-xs font-semibold text-sky-700">
+                {enrolled.size} en curso ({enrolledCredits} cr.)
+              </span>
+            </>
+          )}
+          <span className="text-slate-300">·</span>
+          <span className="text-xs text-slate-600">
+            <strong>{available.length}</strong> disponibles
+          </span>
+          {irregular.length > 0 && (
+            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 border border-amber-200">
+              {irregular.length} req. pendientes
+            </span>
+          )}
         </div>
 
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
-          <li><strong>{approved.size}/{allCourses.length}</strong> aprobadas</li>
-          <li><strong>{enrolled.size}</strong> en curso ({enrolledCredits} cr.)</li>
-          <li><strong>{available.length}</strong> disponibles</li>
-          <li><strong>{completeSemesters.length}/{semesters.length}</strong> semestres completos</li>
-        </ul>
+        {/* Compact Areas Filter Dropdown */}
+        <div className="flex items-center gap-2 ml-auto">
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <span className="hidden sm:inline font-semibold">Área:</span>
+            <select
+              value={activeAreaFilter}
+              onChange={(e) => setActiveAreaFilter(e.target.value as CourseArea | "all")}
+              className="app-select rounded-md border border-slate-300 bg-white py-1 pl-2 pr-6 text-xs text-slate-700 outline-none hover:border-slate-400"
+            >
+              <option value="all">Todas las áreas ({allCourses.length})</option>
+              {Object.values(COURSE_AREAS).map((area) => {
+                const count = allCourses.filter((c) => c.area === area.id).length;
+                return (
+                  <option key={area.id} value={area.id}>
+                    {area.label} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </label>
 
-        {irregular.length > 0 && (
-          <p className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-900 font-semibold border border-amber-200">
-            {irregular.length} con requisitos pendientes
-          </p>
-        )}
-
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <button
-            type="button"
-            onClick={() => setIsExportImportOpen(true)}
-            className="text-xs font-semibold text-[#1a4c5e] underline hover:text-[#143c4a]"
-          >
-            Exportar / Importar
-          </button>
           {(approved.size > 0 || enrolled.size > 0 || Object.keys(grades).length > 0) && (
             <>
               <span className="text-slate-300">·</span>
@@ -496,8 +489,8 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
                           )}
                         </button>
 
-                        {/* Quick action to toggle 'en curso' when available or unlocked */}
-                        {!isDone && (
+                        {/* Quick action to toggle 'en curso' only when available (unlocked) or already enrolled */}
+                        {!isDone && (!isLocked || isEnrolled) && (
                           <button
                             type="button"
                             onClick={(e) => {
