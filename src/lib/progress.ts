@@ -5,23 +5,41 @@ export const PASSING = 300;
 export const MAX_GRADE = 500;
 export const MAX_ATTEMPTS = 4;
 
+export interface SemesterCourseGrades {
+  c1?: number; // 30% Seguimiento 1
+  c2?: number; // 30% Seguimiento 2
+  c3?: number; // 40% Evaluación final
+}
+
+export interface ScheduleSlot {
+  day: "Lunes" | "Martes" | "Miércoles" | "Jueves" | "Viernes" | "Sábado";
+  startHour: number; // 7 to 20
+  endHour: number; // 8 to 21
+  room?: string;
+}
+
 export interface ProgressData {
   approved: Set<string>;
   enrolled: Set<string>;
   grades: Record<string, number[]>;
+  currentSemesterGrades: Record<string, SemesterCourseGrades>;
+  schedules: Record<string, ScheduleSlot[]>;
 }
 
 export interface ProgressExportPayload {
-  version: 2;
+  version: 3;
   careerId: CareerId;
   exportedAt: string;
   approved: string[];
   enrolled: string[];
   grades: Record<string, number[]>;
+  currentSemesterGrades?: Record<string, SemesterCourseGrades>;
+  schedules?: Record<string, ScheduleSlot[]>;
 }
 
 const storageKeys = (prefix: string) => ({
-  progress: `${prefix}:avance:v2`,
+  progress: `${prefix}:avance:v3`,
+  progressV2: `${prefix}:avance:v2`,
   progressV1: `${prefix}:avance:v1`,
   approved: `${prefix}:aprobadas:v1`,
   grades: `${prefix}:notas:v2`,
@@ -31,6 +49,8 @@ const emptyProgress = (): ProgressData => ({
   approved: new Set(),
   enrolled: new Set(),
   grades: {},
+  currentSemesterGrades: {},
+  schedules: {},
 });
 
 function parse(raw: string | null): unknown {
@@ -51,7 +71,14 @@ function normalizeGrades(raw: unknown, plan: CareerPlan, max: number): Record<st
   }));
 }
 
-function normalize(approved: unknown, enrolled: unknown, grades: unknown, plan: CareerPlan): ProgressData {
+function normalize(
+  approved: unknown,
+  enrolled: unknown,
+  grades: unknown,
+  currentSemesterGrades: unknown,
+  schedules: unknown,
+  plan: CareerPlan
+): ProgressData {
   const approvedSet = new Set(Array.isArray(approved) ? approved.filter((id) => typeof id === "string" && plan.courseById.has(id)) : []);
   const enrolledSet = new Set(
     Array.isArray(enrolled)
@@ -59,41 +86,79 @@ function normalize(approved: unknown, enrolled: unknown, grades: unknown, plan: 
       : []
   );
 
+  const normalizedCurrentGrades: Record<string, SemesterCourseGrades> = {};
+  if (currentSemesterGrades && typeof currentSemesterGrades === "object" && !Array.isArray(currentSemesterGrades)) {
+    for (const [id, val] of Object.entries(currentSemesterGrades)) {
+      if (plan.courseById.has(id) && val && typeof val === "object") {
+        const v = val as SemesterCourseGrades;
+        normalizedCurrentGrades[id] = {
+          c1: validGrade(v.c1) ? v.c1 : undefined,
+          c2: validGrade(v.c2) ? v.c2 : undefined,
+          c3: validGrade(v.c3) ? v.c3 : undefined,
+        };
+      }
+    }
+  }
+
+  const normalizedSchedules: Record<string, ScheduleSlot[]> = {};
+  if (schedules && typeof schedules === "object" && !Array.isArray(schedules)) {
+    for (const [id, slots] of Object.entries(schedules)) {
+      if (plan.courseById.has(id) && Array.isArray(slots)) {
+        normalizedSchedules[id] = slots.filter(
+          (s) =>
+            s &&
+            typeof s === "object" &&
+            typeof s.day === "string" &&
+            typeof s.startHour === "number" &&
+            typeof s.endHour === "number"
+        );
+      }
+    }
+  }
+
   return {
     approved: approvedSet,
     enrolled: enrolledSet,
     grades: normalizeGrades(grades, plan, MAX_GRADE),
+    currentSemesterGrades: normalizedCurrentGrades,
+    schedules: normalizedSchedules,
   };
-}
-
-function restoreGrades(grades: unknown, legacyGrades: unknown, plan: CareerPlan): Record<string, number[]> {
-  const current = normalizeGrades(grades, plan, MAX_GRADE);
-  const legacy = normalizeGrades(legacyGrades, plan, MAX_GRADE);
-  const ids = new Set([...Object.keys(legacy), ...Object.keys(current)]);
-  return Object.fromEntries([...ids].map((id) => [id, [...(legacy[id] ?? []), ...(current[id] ?? [])].slice(0, MAX_ATTEMPTS)]));
 }
 
 function readProgress(plan: CareerPlan): ProgressData | null {
   const keys = storageKeys(plan.storagePrefix);
   try {
-    const rawV2 = window.localStorage.getItem(keys.progress);
+    const rawV3 = window.localStorage.getItem(keys.progress);
+    if (rawV3 !== null) {
+      const value = parse(rawV3) as Partial<ProgressData> | null;
+      return normalize(
+        value?.approved,
+        value?.enrolled,
+        value?.grades,
+        value?.currentSemesterGrades,
+        value?.schedules,
+        plan
+      );
+    }
+
+    const rawV2 = window.localStorage.getItem(keys.progressV2);
     if (rawV2 !== null) {
       const value = parse(rawV2) as Partial<ProgressData> | null;
-      return normalize(value?.approved, value?.enrolled, value?.grades, plan);
+      return normalize(value?.approved, value?.enrolled, value?.grades, undefined, undefined, plan);
     }
 
     const rawV1 = window.localStorage.getItem(keys.progressV1);
     if (rawV1 !== null) {
       const value = parse(rawV1) as Partial<ProgressData> | null;
-      const legacyGrades = (value as (Partial<ProgressData> & { legacyGrades?: unknown }) | null)?.legacyGrades;
-      const data = normalize(value?.approved, undefined, value?.grades, plan);
-      return { ...data, grades: restoreGrades(value?.grades, legacyGrades, plan) };
+      return normalize(value?.approved, undefined, value?.grades, undefined, undefined, plan);
     }
 
     return normalize(
       parse(window.localStorage.getItem(keys.approved)),
       undefined,
       parse(window.localStorage.getItem(keys.grades)),
+      undefined,
+      undefined,
       plan
     );
   } catch {
@@ -113,7 +178,8 @@ function saveProgress(plan: CareerPlan, data: ProgressData): boolean {
         enrolled: [...data.enrolled],
       })
     );
-    // Remove obsolete keys once saved
+    // Cleanup previous versions
+    storage.removeItem(keys.progressV2);
     storage.removeItem(keys.progressV1);
     storage.removeItem(keys.approved);
     storage.removeItem(keys.grades);
@@ -166,7 +232,7 @@ export function useProgress(careerId: CareerId) {
       } else {
         if (!plan.isCourseUnlocked(id, approved)) return previous;
         approved.add(id);
-        enrolled.delete(id); // If approved, it is no longer pending/enrolled
+        enrolled.delete(id);
       }
       return { ...previous, approved, enrolled };
     });
@@ -175,13 +241,11 @@ export function useProgress(careerId: CareerId) {
   const toggleEnrolled = (id: string) => {
     if (!plan.courseById.has(id)) return;
     update((previous) => {
-      // If already approved, do not mark as enrolled
       if (previous.approved.has(id)) return previous;
       const enrolled = new Set(previous.enrolled);
       if (enrolled.has(id)) {
         enrolled.delete(id);
       } else {
-        // Only allow enrolling if all prerequisites and credit locks are satisfied
         if (!plan.isCourseUnlocked(id, previous.approved)) return previous;
         enrolled.add(id);
       }
@@ -233,17 +297,70 @@ export function useProgress(careerId: CareerId) {
     });
   };
 
-  const importData = (imported: { approved?: string[]; enrolled?: string[]; grades?: Record<string, number[]> }) => {
-    update(() => normalize(imported.approved, imported.enrolled, imported.grades, plan));
+  // Set Partial Cuts / Seguimientos for current semester (c1, c2, c3)
+  const setCorteGrade = (id: string, corte: "c1" | "c2" | "c3", grade: number | undefined) => {
+    if (!plan.courseById.has(id)) return;
+    if (grade !== undefined && !validGrade(grade)) return;
+    update((previous) => {
+      const currentSemesterGrades = { ...previous.currentSemesterGrades };
+      const current = { ...(currentSemesterGrades[id] ?? {}) };
+      if (grade === undefined) {
+        delete current[corte];
+      } else {
+        current[corte] = grade;
+      }
+
+      if (Object.keys(current).length === 0) {
+        delete currentSemesterGrades[id];
+      } else {
+        currentSemesterGrades[id] = current;
+      }
+      return { ...previous, currentSemesterGrades };
+    });
+  };
+
+  // Schedule slot management
+  const setScheduleSlots = (id: string, slots: ScheduleSlot[]) => {
+    if (!plan.courseById.has(id)) return;
+    update((previous) => {
+      const schedules = { ...previous.schedules };
+      if (slots.length === 0) {
+        delete schedules[id];
+      } else {
+        schedules[id] = slots;
+      }
+      return { ...previous, schedules };
+    });
+  };
+
+  const importData = (imported: {
+    approved?: string[];
+    enrolled?: string[];
+    grades?: Record<string, number[]>;
+    currentSemesterGrades?: Record<string, SemesterCourseGrades>;
+    schedules?: Record<string, ScheduleSlot[]>;
+  }) => {
+    update(() =>
+      normalize(
+        imported.approved,
+        imported.enrolled,
+        imported.grades,
+        imported.currentSemesterGrades,
+        imported.schedules,
+        plan
+      )
+    );
   };
 
   const getExportData = (): ProgressExportPayload => ({
-    version: 2,
+    version: 3,
     careerId,
     exportedAt: new Date().toISOString(),
     approved: [...data.approved],
     enrolled: [...data.enrolled],
     grades: data.grades,
+    currentSemesterGrades: data.currentSemesterGrades,
+    schedules: data.schedules,
   });
 
   return {
@@ -253,6 +370,8 @@ export function useProgress(careerId: CareerId) {
     toggleEnrolled,
     setMany,
     setAttempt,
+    setCorteGrade,
+    setScheduleSlots,
     reset: () => update(emptyProgress),
     importData,
     getExportData,

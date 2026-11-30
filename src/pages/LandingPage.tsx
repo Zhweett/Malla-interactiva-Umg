@@ -76,6 +76,9 @@ export default function LandingPage() {
               <Link to={careerRoute(selectedCareer, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 26px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
                 Explorar {activePlan.shortName}
               </Link>
+              <Link to={careerRoute(selectedCareer, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 22px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.22)", textDecoration: "none" }}>
+                Mi Semestre
+              </Link>
               <Link to={careerRoute(selectedCareer, "avance")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "13px 22px", borderRadius: 10, fontSize: 14, fontWeight: 600, backgroundColor: "rgba(255,255,255,0.1)", color: "white", border: "1px solid rgba(255,255,255,0.22)", textDecoration: "none" }}>
                 Ver avance
               </Link>
@@ -123,6 +126,9 @@ export default function LandingPage() {
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                   <Link to={careerRoute(career.id, "malla")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: C.orange500, color: "white", textDecoration: "none" }}>
                     Abrir malla
+                  </Link>
+                  <Link to={careerRoute(career.id, "semestre")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: "white", color: C.navy950, border: `1px solid ${C.gray200}`, textDecoration: "none" }}>
+                    Mi Semestre
                   </Link>
                   <Link to={careerRoute(career.id, "avance")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 18px", borderRadius: 8, fontSize: 13.5, fontWeight: 600, backgroundColor: "white", color: C.navy950, border: `1px solid ${C.gray200}`, textDecoration: "none" }}>
                     Seguimiento de avance

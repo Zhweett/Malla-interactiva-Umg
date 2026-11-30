@@ -3,6 +3,7 @@ import { careerRoute, Link } from "@/lib/router";
 
 const views = [
   { id: "malla", label: "Malla" },
+  { id: "semestre", label: "Mi Semestre" },
   { id: "avance", label: "Avance" },
 ] as const;
 
@@ -73,7 +74,7 @@ export default function SiteHeader({
         </div>
       </div>
 
-      {/* Lado derecho: Acciones minimalistas (Buscar icon, Respaldo icon) + Tabs Malla/Avance */}
+      {/* Lado derecho: Acciones minimalistas (Buscar icon, Respaldo icon) + Tabs */}
       <div className="flex items-center gap-1.5 shrink-0">
         {onOpenSearch && (
           <button
@@ -113,7 +114,7 @@ export default function SiteHeader({
           </button>
         )}
 
-        {/* Tabs Malla / Avance */}
+        {/* Tabs: Malla / Mi Semestre / Avance */}
         <nav aria-label="Secciones" className="flex shrink-0 gap-1 ml-1">
           {views.map((tab) => (
             <Link

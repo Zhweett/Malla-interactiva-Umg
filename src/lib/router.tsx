@@ -9,7 +9,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
 const listeners = new Set<() => void>();
 
-export type PageView = "landing" | "malla" | "avance";
+export type PageView = "landing" | "malla" | "semestre" | "avance";
 
 export interface ParsedRoute {
   page: PageView;
@@ -31,18 +31,22 @@ export function currentRoute(): string {
 
 /** Resuelve qué vista y carrera corresponden a una ruta dada. */
 export function parseRoute(route: string): ParsedRoute {
-  if (route === "/malla" || route === "/avance") {
-    return { page: route === "/malla" ? "malla" : "avance", careerId: DEFAULT_CAREER };
+  if (route === "/malla" || route === "/avance" || route === "/semestre") {
+    return {
+      page: route === "/malla" ? "malla" : route === "/semestre" ? "semestre" : "avance",
+      careerId: DEFAULT_CAREER,
+    };
   }
   const [, career, view, ...rest] = route.split("/");
   if (career && isCareerId(career) && rest.length === 0) {
     if (!view || view === "malla") return { page: "malla", careerId: career };
+    if (view === "semestre") return { page: "semestre", careerId: career };
     if (view === "avance") return { page: "avance", careerId: career };
   }
   return { page: "landing", careerId: DEFAULT_CAREER };
 }
 
-export function careerRoute(careerId: CareerId, view: "malla" | "avance"): string {
+export function careerRoute(careerId: CareerId, view: "malla" | "semestre" | "avance"): string {
   return `/${careerId}/${view}`;
 }
 
