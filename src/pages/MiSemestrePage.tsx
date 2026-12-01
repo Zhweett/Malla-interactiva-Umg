@@ -4,6 +4,7 @@ import PlanNotice from "@/components/PlanNotice";
 import CourseSearchModal from "@/components/CourseSearchModal";
 import ExportImportModal from "@/components/ExportImportModal";
 import ProgressReset from "@/components/ProgressReset";
+import StorageNotice from "@/components/StorageNotice";
 import {
   COURSE_AREAS,
   getCareerPlan,
@@ -779,6 +780,11 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
     currentSemesterCutMaxima,
     schedules,
     saveError,
+    storageNotice,
+    dismissStorageNotice,
+    hasBackup,
+    lastSavedAt,
+    restoreBackup,
     setCorteGrade,
     setCorteMaxima,
     finishSemester,
@@ -812,6 +818,7 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
           referenceUrl={plan.referenceUrl}
         />
         <PlanNotice plan={plan} saveError={false} />
+        <StorageNotice saveError={saveError} notice={storageNotice} onDismiss={dismissStorageNotice} />
 
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
           <div className="text-5xl">📚</div>
@@ -847,6 +854,7 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
         onOpenExportImport={() => setIsExportImportOpen(true)}
       />
       <PlanNotice plan={plan} saveError={saveError} />
+      <StorageNotice saveError={false} notice={storageNotice} onDismiss={dismissStorageNotice} />
 
       {/* Summary bar */}
       <section
@@ -963,6 +971,9 @@ export default function MiSemestrePage({ careerId }: { careerId: CareerId }) {
         isOpen={isExportImportOpen}
         onClose={() => setIsExportImportOpen(false)}
         getExportData={getExportData}
+        hasBackup={hasBackup}
+        lastSavedAt={lastSavedAt}
+        onRestoreBackup={restoreBackup}
         onImport={importData}
       />
     </main>

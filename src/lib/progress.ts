@@ -35,7 +35,7 @@ export interface ProgressData {
 }
 
 export interface ProgressExportPayload {
-  version: 4;
+  version: 5;
   careerId: CareerId;
   exportedAt: string;
   approved: string[];
@@ -46,8 +46,31 @@ export interface ProgressExportPayload {
   schedules?: Record<string, ScheduleSlot[]>;
 }
 
+export interface StorageNotice {
+  type: "info" | "success" | "warning";
+  message: string;
+}
+
+interface SerializedProgress {
+  approved: string[];
+  enrolled: string[];
+  grades: Record<string, number[]>;
+  currentSemesterGrades: Record<string, SemesterCourseGrades>;
+  currentSemesterCutMaxima: Record<string, SemesterCourseCutMaxima>;
+  schedules: Record<string, ScheduleSlot[]>;
+}
+
+interface StoredProgressSnapshot {
+  version: 5;
+  careerId: CareerId;
+  updatedAt: string;
+  data: SerializedProgress;
+}
+
 const storageKeys = (prefix: string) => ({
-  progress: `${prefix}:avance:v4`,
+  progress: `${prefix}:avance:v5`,
+  backup: `${prefix}:avance:v5:backup`,
+  progressV4: `${prefix}:avance:v4`,
   progressV3: `${prefix}:avance:v3`,
   progressV2: `${prefix}:avance:v2`,
   progressV1: `${prefix}:avance:v1`,
@@ -67,6 +90,10 @@ const emptyProgress = (): ProgressData => ({
 function parse(raw: string | null): unknown {
   try { return raw === null ? null : JSON.parse(raw); }
   catch { return null; }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function validGrade(value: unknown, max = MAX_GRADE): value is number {
@@ -172,13 +199,126 @@ function normalize(
   };
 }
 
-function readProgress(plan: CareerPlan): ProgressData | null {
+function serializeProgress(data: ProgressData): SerializedProgress {
+  return {
+    approved: [...data.approved],
+    enrolled: [...data.enrolled],
+    grades: data.grades,
+    currentSemesterGrades: data.currentSemesterGrades,
+    currentSemesterCutMaxima: data.currentSemesterCutMaxima,
+    schedules: data.schedules,
+  };
+}
+
+function decodeSnapshot(raw: string | null, plan: CareerPlan): { data: ProgressData; updatedAt: string } | null {
+  const value = parse(raw);
+  if (
+    !isRecord(value) ||
+    value.version !== 5 ||
+    value.careerId !== plan.id ||
+    typeof value.updatedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.updatedAt)) ||
+    !isRecord(value.data)
+  ) {
+    return null;
+  }
+
+  return {
+    data: normalize(
+      value.data.approved,
+      value.data.enrolled,
+      value.data.grades,
+      value.data.currentSemesterGrades,
+      value.data.currentSemesterCutMaxima,
+      value.data.schedules,
+      plan
+    ),
+    updatedAt: value.updatedAt,
+  };
+}
+
+interface ProgressLoadResult {
+  data: ProgressData;
+  updatedAt: string | null;
+  hasBackup: boolean;
+  needsMigration: boolean;
+  saveError: boolean;
+  notice: StorageNotice | null;
+}
+
+function loadProgress(plan: CareerPlan): ProgressLoadResult {
   const keys = storageKeys(plan.storagePrefix);
   try {
-    const rawV4 = window.localStorage.getItem(keys.progress);
-    if (rawV4 !== null) {
-      const value = parse(rawV4) as Partial<ProgressData> | null;
-      return normalize(
+    const storage = window.localStorage;
+    const rawCurrent = storage.getItem(keys.progress);
+    const backup = decodeSnapshot(storage.getItem(keys.backup), plan);
+    if (rawCurrent !== null) {
+      const current = decodeSnapshot(rawCurrent, plan);
+      if (current) {
+        return {
+          data: current.data,
+          updatedAt: current.updatedAt,
+          hasBackup: backup !== null,
+          needsMigration: false,
+          saveError: false,
+          notice: null,
+        };
+      }
+      if (backup) {
+        return {
+          data: backup.data,
+          updatedAt: backup.updatedAt,
+          hasBackup: false,
+          needsMigration: true,
+          saveError: false,
+          notice: {
+            type: "warning",
+            message: "El guardado principal estaba dañado. Recuperamos automáticamente la copia anterior.",
+          },
+        };
+      }
+      return {
+        data: emptyProgress(),
+        updatedAt: null,
+        hasBackup: false,
+        needsMigration: false,
+        saveError: false,
+        notice: {
+          type: "warning",
+          message: "Encontramos datos locales dañados y no había una copia recuperable. Exporta respaldos periódicamente.",
+        },
+      };
+    }
+
+    if (backup) {
+      return {
+        data: backup.data,
+        updatedAt: backup.updatedAt,
+        hasBackup: false,
+        needsMigration: true,
+        saveError: false,
+        notice: {
+          type: "warning",
+          message: "Faltaba el guardado principal. Recuperamos automáticamente la copia anterior.",
+        },
+      };
+    }
+
+    const legacyKeys = [
+      keys.progressV4,
+      keys.progressV3,
+      keys.progressV2,
+      keys.progressV1,
+      keys.approved,
+      keys.grades,
+    ];
+    const hasLegacyData = legacyKeys.some((key) => storage.getItem(key) !== null);
+
+    const rawV4 = storage.getItem(keys.progressV4);
+    if (rawV4 !== null && isRecord(parse(rawV4))) {
+      const value = parse(rawV4) as Partial<SerializedProgress>;
+      return {
+        data: normalize(
         value?.approved,
         value?.enrolled,
         value?.grades,
@@ -186,13 +326,20 @@ function readProgress(plan: CareerPlan): ProgressData | null {
         value?.currentSemesterCutMaxima,
         value?.schedules,
         plan
-      );
+        ),
+        updatedAt: null,
+        hasBackup: false,
+        needsMigration: true,
+        saveError: false,
+        notice: { type: "info", message: "Actualizamos tu avance al nuevo formato local con respaldo automático." },
+      };
     }
 
-    const rawV3 = window.localStorage.getItem(keys.progressV3);
-    if (rawV3 !== null) {
-      const value = parse(rawV3) as Partial<ProgressData> | null;
-      return normalize(
+    const rawV3 = storage.getItem(keys.progressV3);
+    if (rawV3 !== null && isRecord(parse(rawV3))) {
+      const value = parse(rawV3) as Partial<SerializedProgress>;
+      return {
+        data: normalize(
         value?.approved,
         value?.enrolled,
         value?.grades,
@@ -201,90 +348,179 @@ function readProgress(plan: CareerPlan): ProgressData | null {
         value?.schedules,
         plan,
         true
-      );
+        ),
+        updatedAt: null,
+        hasBackup: false,
+        needsMigration: true,
+        saveError: false,
+        notice: { type: "info", message: "Migramos tu avance anterior y activamos una copia local de recuperación." },
+      };
     }
 
-    const rawV2 = window.localStorage.getItem(keys.progressV2);
-    if (rawV2 !== null) {
-      const value = parse(rawV2) as Partial<ProgressData> | null;
-      return normalize(value?.approved, value?.enrolled, value?.grades, undefined, undefined, undefined, plan);
+    const rawV2 = storage.getItem(keys.progressV2);
+    if (rawV2 !== null && isRecord(parse(rawV2))) {
+      const value = parse(rawV2) as Partial<SerializedProgress>;
+      return {
+        data: normalize(value.approved, value.enrolled, value.grades, undefined, undefined, undefined, plan),
+        updatedAt: null,
+        hasBackup: false,
+        needsMigration: true,
+        saveError: false,
+        notice: { type: "info", message: "Migramos tu avance anterior y activamos una copia local de recuperación." },
+      };
     }
 
-    const rawV1 = window.localStorage.getItem(keys.progressV1);
-    if (rawV1 !== null) {
-      const value = parse(rawV1) as Partial<ProgressData> | null;
-      return normalize(value?.approved, undefined, value?.grades, undefined, undefined, undefined, plan);
+    const rawV1 = storage.getItem(keys.progressV1);
+    if (rawV1 !== null && isRecord(parse(rawV1))) {
+      const value = parse(rawV1) as Partial<SerializedProgress>;
+      return {
+        data: normalize(value.approved, undefined, value.grades, undefined, undefined, undefined, plan),
+        updatedAt: null,
+        hasBackup: false,
+        needsMigration: true,
+        saveError: false,
+        notice: { type: "info", message: "Migramos tu avance anterior y activamos una copia local de recuperación." },
+      };
     }
 
-    return normalize(
-      parse(window.localStorage.getItem(keys.approved)),
+    const legacyData = normalize(
+      parse(storage.getItem(keys.approved)),
       undefined,
-      parse(window.localStorage.getItem(keys.grades)),
+      parse(storage.getItem(keys.grades)),
       undefined,
       undefined,
       undefined,
       plan
     );
+    return {
+      data: legacyData,
+      updatedAt: null,
+      hasBackup: false,
+      needsMigration: hasLegacyData,
+      saveError: false,
+      notice: hasLegacyData
+        ? { type: "info", message: "Migramos tu avance anterior y activamos una copia local de recuperación." }
+        : null,
+    };
   } catch {
-    return null;
+    return {
+      data: emptyProgress(),
+      updatedAt: null,
+      hasBackup: false,
+      needsMigration: false,
+      saveError: true,
+      notice: null,
+    };
   }
 }
 
-function saveProgress(plan: CareerPlan, data: ProgressData): boolean {
+function saveProgress(plan: CareerPlan, data: ProgressData): { ok: boolean; updatedAt: string | null; hasBackup: boolean } {
   const keys = storageKeys(plan.storagePrefix);
   try {
     const storage = window.localStorage;
-    storage.setItem(
-      keys.progress,
-      JSON.stringify({
-        ...data,
-        approved: [...data.approved],
-        enrolled: [...data.enrolled],
-      })
-    );
+    const updatedAt = new Date().toISOString();
+    const snapshot: StoredProgressSnapshot = {
+      version: 5,
+      careerId: plan.id,
+      updatedAt,
+      data: serializeProgress(data),
+    };
+    const currentRaw = storage.getItem(keys.progress);
+    if (currentRaw && decodeSnapshot(currentRaw, plan)) {
+      storage.setItem(keys.backup, currentRaw);
+    }
+    storage.setItem(keys.progress, JSON.stringify(snapshot));
     // Cleanup previous versions
+    storage.removeItem(keys.progressV4);
     storage.removeItem(keys.progressV3);
     storage.removeItem(keys.progressV2);
     storage.removeItem(keys.progressV1);
     storage.removeItem(keys.approved);
     storage.removeItem(keys.grades);
-    return true;
+    return { ok: true, updatedAt, hasBackup: storage.getItem(keys.backup) !== null };
   } catch {
-    return false;
+    return { ok: false, updatedAt: null, hasBackup: false };
   }
 }
 
 export function useProgress(careerId: CareerId) {
   const plan = getCareerPlan(careerId);
-  const [data, setData] = useState(() => readProgress(plan) ?? emptyProgress());
+  const [initial] = useState(() => loadProgress(plan));
+  const [data, setData] = useState(initial.data);
   const current = useRef(data);
   const unsaved = useRef(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState(initial.saveError);
+  const [storageNotice, setStorageNotice] = useState<StorageNotice | null>(initial.notice);
+  const [hasBackup, setHasBackup] = useState(initial.hasBackup);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(initial.updatedAt);
+
+  useEffect(() => {
+    if (!initial.needsMigration) return;
+    const result = saveProgress(plan, initial.data);
+    unsaved.current = !result.ok;
+    setSaveError(!result.ok);
+    if (result.ok) {
+      setLastSavedAt(result.updatedAt);
+      setHasBackup(result.hasBackup);
+    }
+  }, [initial, plan]);
 
   useEffect(() => {
     const keys = Object.values(storageKeys(plan.storagePrefix));
     const sync = (event: StorageEvent) => {
       if (unsaved.current || (event.key !== null && !keys.includes(event.key))) return;
-      const next = readProgress(plan);
-      if (next) {
-        current.current = next;
-        setData(next);
-      }
+      const loaded = loadProgress(plan);
+      current.current = loaded.data;
+      setData(loaded.data);
+      setSaveError(loaded.saveError);
+      setStorageNotice(loaded.notice);
+      setHasBackup(loaded.hasBackup);
+      setLastSavedAt(loaded.updatedAt);
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [plan]);
 
   const update = useCallback((change: (previous: ProgressData) => ProgressData) => {
-    const previous = unsaved.current ? current.current : readProgress(plan) ?? current.current;
+    const previous = unsaved.current ? current.current : loadProgress(plan).data;
     const next = change(previous);
     current.current = next;
     if (next !== previous) {
-      unsaved.current = !saveProgress(plan, next);
+      const result = saveProgress(plan, next);
+      unsaved.current = !result.ok;
       setSaveError(unsaved.current);
+      if (result.ok) {
+        setLastSavedAt(result.updatedAt);
+        setHasBackup(result.hasBackup);
+      }
     }
     setData(next);
   }, [plan]);
+
+  const restoreBackup = () => {
+    const keys = storageKeys(plan.storagePrefix);
+    try {
+      const storage = window.localStorage;
+      const backupRaw = storage.getItem(keys.backup);
+      const backup = decodeSnapshot(backupRaw, plan);
+      if (!backupRaw || !backup) return false;
+      const currentRaw = storage.getItem(keys.progress);
+      storage.setItem(keys.progress, backupRaw);
+      if (currentRaw && decodeSnapshot(currentRaw, plan)) storage.setItem(keys.backup, currentRaw);
+      else storage.removeItem(keys.backup);
+      current.current = backup.data;
+      setData(backup.data);
+      setLastSavedAt(backup.updatedAt);
+      setHasBackup(storage.getItem(keys.backup) !== null);
+      setSaveError(false);
+      setStorageNotice({ type: "success", message: "Restauramos la copia local anterior de esta carrera." });
+      unsaved.current = false;
+      return true;
+    } catch {
+      setSaveError(true);
+      return false;
+    }
+  };
 
   const toggle = (id: string) => {
     if (!plan.courseById.has(id)) return;
@@ -488,7 +724,7 @@ export function useProgress(careerId: CareerId) {
   };
 
   const getExportData = (): ProgressExportPayload => ({
-    version: 4,
+    version: 5,
     careerId,
     exportedAt: new Date().toISOString(),
     approved: [...data.approved],
@@ -502,6 +738,11 @@ export function useProgress(careerId: CareerId) {
   return {
     ...data,
     saveError,
+    storageNotice,
+    dismissStorageNotice: () => setStorageNotice(null),
+    hasBackup,
+    lastSavedAt,
+    restoreBackup,
     toggle,
     toggleEnrolled,
     setMany,

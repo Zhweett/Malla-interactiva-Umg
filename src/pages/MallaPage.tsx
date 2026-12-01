@@ -4,6 +4,7 @@ import PlanNotice from "@/components/PlanNotice";
 import ProgressReset from "@/components/ProgressReset";
 import CourseSearchModal from "@/components/CourseSearchModal";
 import ExportImportModal from "@/components/ExportImportModal";
+import StorageNotice from "@/components/StorageNotice";
 import {
   COURSE_AREAS,
   getCareerPlan,
@@ -136,6 +137,11 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
     enrolled,
     grades,
     saveError,
+    storageNotice,
+    dismissStorageNotice,
+    hasBackup,
+    lastSavedAt,
+    restoreBackup,
     toggle,
     toggleEnrolled,
     setMany,
@@ -228,11 +234,7 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
         onOpenExportImport={() => setIsExportImportOpen(true)}
       />
 
-      {saveError && (
-        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-800 sm:px-6">
-          El navegador no pudo guardar los cambios en el almacenamiento local.
-        </div>
-      )}
+      <StorageNotice saveError={saveError} notice={storageNotice} onDismiss={dismissStorageNotice} />
 
       {/* Single compact summary + area filter bar */}
       <section aria-label="Resumen del avance y filtros" className="stats-bar flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#dce5e9] px-4 py-2.5 sm:px-6">
@@ -569,6 +571,9 @@ export default function MallaPage({ careerId }: { careerId: CareerId }) {
         isOpen={isExportImportOpen}
         onClose={() => setIsExportImportOpen(false)}
         getExportData={getExportData}
+        hasBackup={hasBackup}
+        lastSavedAt={lastSavedAt}
+        onRestoreBackup={restoreBackup}
         onImport={importData}
       />
     </main>

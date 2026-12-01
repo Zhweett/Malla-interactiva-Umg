@@ -4,6 +4,7 @@ import PlanNotice from "@/components/PlanNotice";
 import ProgressReset from "@/components/ProgressReset";
 import CourseSearchModal from "@/components/CourseSearchModal";
 import ExportImportModal from "@/components/ExportImportModal";
+import StorageNotice from "@/components/StorageNotice";
 import {
   COURSE_AREAS,
   getCareerPlan,
@@ -141,6 +142,11 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
     enrolled,
     grades,
     saveError,
+    storageNotice,
+    dismissStorageNotice,
+    hasBackup,
+    lastSavedAt,
+    restoreBackup,
     toggle,
     toggleEnrolled,
     setMany,
@@ -221,11 +227,7 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
         onOpenExportImport={() => setIsExportImportOpen(true)}
       />
 
-      {saveError && (
-        <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs text-red-800 sm:px-6">
-          El navegador no pudo guardar los cambios en el almacenamiento local.
-        </div>
-      )}
+      <StorageNotice saveError={saveError} notice={storageNotice} onDismiss={dismissStorageNotice} />
 
       <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
         {/* Single clean bar for area selection + export/import */}
@@ -599,6 +601,9 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
         isOpen={isExportImportOpen}
         onClose={() => setIsExportImportOpen(false)}
         getExportData={getExportData}
+        hasBackup={hasBackup}
+        lastSavedAt={lastSavedAt}
+        onRestoreBackup={restoreBackup}
         onImport={importData}
       />
     </main>

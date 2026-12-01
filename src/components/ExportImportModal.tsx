@@ -12,6 +12,9 @@ interface ExportImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   getExportData: () => ProgressExportPayload;
+  hasBackup: boolean;
+  lastSavedAt: string | null;
+  onRestoreBackup: () => boolean;
   onImport: (data: {
     approved?: string[];
     enrolled?: string[];
@@ -28,6 +31,9 @@ export default function ExportImportModal({
   isOpen,
   onClose,
   getExportData,
+  hasBackup,
+  lastSavedAt,
+  onRestoreBackup,
   onImport,
 }: ExportImportModalProps) {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -106,6 +112,19 @@ export default function ExportImportModal({
     reader.readAsText(file);
   };
 
+  const handleRestoreBackup = () => {
+    const confirmed = window.confirm(
+      "Se reemplazará el avance actual por la copia local anterior. El estado actual quedará como copia de recuperación. ¿Deseas continuar?"
+    );
+    if (!confirmed) return;
+    const restored = onRestoreBackup();
+    setFeedback(
+      restored
+        ? { type: "success", message: "Copia local anterior restaurada correctamente." }
+        : { type: "error", message: "No se encontró una copia local válida para restaurar." }
+    );
+  };
+
   return (
     <div
       role="dialog"
@@ -135,6 +154,11 @@ export default function ExportImportModal({
         <p className="mt-3 text-sm text-slate-600">
           Descarga una copia de seguridad con tus materias aprobadas, inscritas y notas para llevarla a otro dispositivo o navegador.
         </p>
+        {lastSavedAt && (
+          <p className="mt-1 text-xs text-slate-500">
+            Último guardado local: {new Date(lastSavedAt).toLocaleString("es-CO")}
+          </p>
+        )}
 
         {feedback && (
           <div
@@ -180,6 +204,21 @@ export default function ExportImportModal({
               onChange={handleFileChange}
               className="block w-full text-xs text-slate-500 file:mr-2 file:rounded file:border-0 file:bg-white file:px-2.5 file:py-1.5 file:text-xs file:font-bold file:text-[#1a4c5e] file:border-slate-300 file:border hover:file:bg-slate-100"
             />
+          </div>
+
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <h3 className="mb-1 text-sm font-bold text-amber-950">Copia local de recuperación</h3>
+            <p className="mb-2 text-xs text-amber-900">
+              La app conserva el estado anterior de esta carrera antes de cada cambio.
+            </p>
+            <button
+              type="button"
+              disabled={!hasBackup}
+              onClick={handleRestoreBackup}
+              className="min-h-10 w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {hasBackup ? "Restaurar copia anterior" : "Aún no hay una copia anterior"}
+            </button>
           </div>
         </div>
 
