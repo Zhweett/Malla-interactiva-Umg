@@ -1,7 +1,8 @@
 import { electronicaConfig } from "@/data/electronica";
 import { sistemasConfig } from "@/data/sistemas";
+import { industrialConfig } from "@/data/industrial";
 
-const careerConfigs = [electronicaConfig, sistemasConfig];
+const careerConfigs = [electronicaConfig, sistemasConfig, industrialConfig];
 export type CareerId = (typeof careerConfigs)[number]["id"];
 
 export type CourseArea =
