@@ -172,6 +172,9 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
 
   const missingPrereqs = (id: string) => prereqsOf(id).filter((p) => !approved.has(p));
   const available = allCourses.filter((c) => !approved.has(c.id) && isCourseUnlocked(c.id, approved));
+  const visibleAvailable = available.filter(
+    (course) => activeAreaFilter === "all" || course.area === activeAreaFilter,
+  );
   const irregular = allCourses.filter((c) => approved.has(c.id) && missingPrereqs(c.id).length > 0);
   const completeSemesters = semesters.filter((s) => s.courses.every((c) => approved.has(c.id)));
 
@@ -329,6 +332,57 @@ export default function AvancePage({ careerId }: { careerId: CareerId }) {
             </div>
           )}
         </section>
+
+        {visibleAvailable.length > 0 && (
+          <section className="mb-6 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3" aria-labelledby="available-courses-title">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="available-courses-title" className="text-sm font-bold text-sky-900">
+                  Materias disponibles para inscribir
+                </h2>
+                <p className="text-xs text-sky-800/75">
+                  Tienen sus prerrequisitos y créditos mínimos cumplidos.
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-sky-800 ring-1 ring-sky-200">
+                {visibleAvailable.length}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {visibleAvailable.map((course) => {
+                const isEnrolled = enrolled.has(course.id);
+                const areaInfo = course.area ? COURSE_AREAS[course.area] : null;
+                return (
+                  <button
+                    key={course.id}
+                    type="button"
+                    onClick={() => toggleEnrolled(course.id)}
+                    aria-pressed={isEnrolled}
+                    className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors ${
+                      isEnrolled
+                        ? "border-sky-600 bg-sky-600 text-white"
+                        : "border-sky-200 bg-white text-slate-800 hover:border-sky-400 hover:bg-sky-50"
+                    }`}
+                    title={isEnrolled ? "Quitar de las materias en curso" : "Marcar como materia en curso"}
+                  >
+                    <span>{course.name}</span>
+                    <span className={`ml-1 whitespace-nowrap text-xs ${isEnrolled ? "text-sky-100" : "text-slate-500"}`}>
+                      ({course.credits} cr.)
+                    </span>
+                    {areaInfo && (
+                      <span
+                        className="ml-2 rounded px-1.5 py-0.5 text-[9px] font-bold"
+                        style={isEnrolled ? undefined : { background: areaInfo.badgeBg, color: areaInfo.badgeText }}
+                      >
+                        {isEnrolled ? "En curso" : areaInfo.shortLabel}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Aviso reprobadas */}
         {failedCourses.length > 0 && (
